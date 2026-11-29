@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { validSession, sameOrigin } from "../../travel-session.mjs";
+import { sameOrigin } from "../../../lib/request-origin.ts";
+import { withUser } from "../../../lib/auth.ts";
 import { getSupabase } from "../../../lib/supabase.ts";
 import { databaseError, importDocument, KnowledgeError, listDocuments, type ImportStage } from "../../../lib/knowledge-store.ts";
 
@@ -9,7 +10,6 @@ const headers = { "Cache-Control": "no-store" };
 const version = z.object({ id: z.number().int().positive().safe(), created_at: z.string().datetime({ offset: true }) }).strict();
 const schema = z.object({ title: z.string().trim().min(1).max(200), text: z.string().trim().min(1).max(20_000), expected: z.array(version).default([]) }).strict();
 function denied(request: Request, mutation = false) {
-  if (!validSession(request)) return Response.json({ error: "Sesja wygasła. Wróć do czatu, rozpocznij sesję i ponów operację.", stage: "session" }, { status: 401, headers });
   if (mutation && !sameOrigin(request)) return Response.json({ error: "Niedozwolone źródło żądania. Otwórz formularz w aplikacji.", stage: "validation" }, { status: 403, headers });
 }
 async function readBody(request: Request) {
@@ -28,12 +28,12 @@ async function readBody(request: Request) {
     return JSON.parse(raw + decoder.decode());
   } finally { reader.releaseLock(); }
 }
-export async function GET(request: Request) {
+export const GET = withUser(async (request: Request) => {
   const refusal = denied(request); if (refusal) return refusal;
   try { return Response.json({ documents: await listDocuments() }, { headers }); }
   catch { return Response.json({ error: "Nie udało się pobrać dokumentów. Spróbuj odświeżyć listę." }, { status: 503, headers }); }
-}
-export async function DELETE(request: Request) {
+});
+export const DELETE = withUser(async (request: Request) => {
   const refusal = denied(request, true); if (refusal) return refusal;
   try {
     const parsed = version.safeParse(await readBody(request));
@@ -43,8 +43,8 @@ export async function DELETE(request: Request) {
     if (data !== true) throw new KnowledgeError("Nie otrzymano potwierdzenia usunięcia. Odśwież listę.");
     return Response.json({ ok: true }, { headers });
   } catch (error) { return Response.json({ error: error instanceof KnowledgeError ? error.message : "Nie udało się usunąć dokumentu. Odśwież listę i spróbuj ponownie." }, { status: error instanceof KnowledgeError ? error.status : 503, headers }); }
-}
-export async function POST(request: Request) {
+});
+export const POST = withUser(async (request: Request) => {
   const refusal = denied(request, true); if (refusal) return refusal;
   let input: z.infer<typeof schema>;
   try {
@@ -76,4 +76,4 @@ export async function POST(request: Request) {
     cancel() { disconnected = true; },
   });
   return new Response(stream, { headers: { ...headers, "Content-Type": "application/x-ndjson", "X-Accel-Buffering": "no" } });
-}
+});

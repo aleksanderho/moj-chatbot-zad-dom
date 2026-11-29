@@ -9,11 +9,15 @@ import { analysisSchema } from "./analysis-schema.mjs";
 import type { z } from "zod";
 import { knowledgeSources, withoutKnowledgeMarkers } from "./knowledge-sources";
 import { usedToolLabels } from "./tool-labels";
+import AccountMenu from "./account-menu";
+import type { AccountDisplay } from "../lib/account-display";
+import { loginAfterSessionExpired } from "../lib/private-screen";
 
 const transport = new DefaultChatTransport<AgentMessage>({
   api: "/api/agent",
   fetch: async (input, init) => {
     const response = await fetch(input, init);
+    if (response.status === 401) { loginAfterSessionExpired(); throw new Error("Sesja wygasła. Zaloguj się ponownie."); }
     if (!response.ok) {
       const text = await response.text();
       let message = text;
@@ -38,12 +42,14 @@ const imageSuggestions = [
   "Nowoczesny szary narożnik w przestronnym salonie, ciepłe dodatki i duży dywan.",
 ];
 
-async function startSession(signal?: AbortSignal) {
+async function checkSession(signal?: AbortSignal) {
   const response = await fetch("/api/travel/session", { method: "POST", signal });
-  if (!response.ok) throw new Error("Nie udało się rozpocząć sesji. Odśwież stronę.");
+  if (response.status === 401) loginAfterSessionExpired();
+  if (!response.ok) throw new Error("Sesja wygasła. Zaloguj się ponownie.");
 }
 
 function errorMessage(error: Error) {
+  if (error.message === "Nie znaleziono rozmowy.") return error.message;
   if (error.message.startsWith("Nie udało się odczytać lub zapisać rozmowy.")) return error.message;
   if (/^OpenRouter \((400|401|402|403|404|408\/504|429|502\/503)\):/.test(error.message)) return error.message;
   if (error.message.startsWith("Brak konfiguracji.")) return "Brak konfiguracji. Uzupełnij OPENROUTER_API_KEY i OPENROUTER_MODEL w pliku .env.local.";
@@ -54,8 +60,17 @@ function errorMessage(error: Error) {
 
 export function ChatPanel({ mode, active }: { mode: Mode; active: boolean }) {
   const [message, setMessage] = useState("");
-  const { messages, sendMessage, status, error, regenerate, stop, setMessages } = useChat<AgentMessage>({ transport });
   const [conversationId, setConversationId] = useState("");
+  const { messages, sendMessage, status, error, regenerate, stop, setMessages } = useChat<AgentMessage>({
+    transport,
+    onFinish: ({ isAbort, isDisconnect, isError }) => {
+      // Adres zawiera ID dopiero po potwierdzonym zapisie. Pusty czat po F5 ma /?new=1.
+      if (!isAbort && !isDisconnect && !isError && conversationId) {
+        window.history.replaceState(null, "", `/?conversation=${conversationId}`);
+      }
+    },
+  });
+  useEffect(() => () => { void stop(); }, [stop]);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [historyError, setHistoryError] = useState("");
   const [profileName, setProfileName] = useState<string | null>(null);
@@ -63,7 +78,7 @@ export function ChatPanel({ mode, active }: { mode: Mode; active: boolean }) {
     const controller = new AbortController();
     void (async () => {
       try {
-        await startSession(controller.signal);
+        await checkSession(controller.signal);
         const profileResponse = await fetch("/api/profile", { signal: controller.signal, cache: "no-store" });
         if (!profileResponse.ok) throw new Error("profile");
         const { profile } = await profileResponse.json();
@@ -73,22 +88,24 @@ export function ChatPanel({ mode, active }: { mode: Mode; active: boolean }) {
         const requestedId = query.get("conversation");
         const newChat = query.get("new") === "1";
         const response = await fetch(requestedId ? `/api/conversations?id=${encodeURIComponent(requestedId)}` : "/api/conversations", { signal: controller.signal, cache: "no-store" });
-        if (!response.ok && !(newChat && response.status === 404)) throw new Error("history");
-        const { conversation } = response.ok ? await response.json() : { conversation: null };
+        if (response.status === 404) throw new Error("Nie znaleziono rozmowy.");
+        if (!response.ok) throw new Error("history");
+        const { conversation } = await response.json();
         if (controller.signal.aborted) return;
-        if (newChat && (!requestedId || !conversation)) {
-          const id = requestedId ?? crypto.randomUUID();
+        if (newChat && !requestedId) {
+          const id = crypto.randomUUID();
           setConversationId(id);
           setMessages([]);
-          window.history.replaceState(null, "", `/?conversation=${id}&new=1`);
+          window.history.replaceState(null, "", "/?new=1");
         } else {
           const id = conversation?.id ?? crypto.randomUUID();
           setConversationId(id);
           setMessages(conversation?.messages ?? []);
-          window.history.replaceState(null, "", `/?conversation=${id}${conversation ? "" : "&new=1"}`);
+          window.history.replaceState(null, "", conversation ? `/?conversation=${id}` : "/?new=1");
         }
-      } catch {
-        if (!controller.signal.aborted) setHistoryError("Nie udało się wczytać rozmowy. Odśwież stronę, aby spróbować ponownie.");
+      } catch (error) {
+        if (!controller.signal.aborted) setHistoryError(error instanceof Error && error.message === "Nie znaleziono rozmowy."
+          ? error.message : "Nie udało się wczytać rozmowy. Odśwież stronę, aby spróbować ponownie.");
       } finally {
         if (!controller.signal.aborted) setLoadingHistory(false);
       }
@@ -123,7 +140,7 @@ export function ChatPanel({ mode, active }: { mode: Mode; active: boolean }) {
     sessionRequest.current = controller;
     setPreparingSession(true); setImageRequested(generateImage); setMediaError("");
     try {
-      await startSession(controller.signal);
+      await checkSession(controller.signal);
       controller.signal.throwIfAborted();
       startedAt.current = performance.now();
       setPreparingSession(false);
@@ -309,7 +326,7 @@ export function AnalysisPanel({ active }: { active: boolean }) {
     setResult(null);
     setError("");
     try {
-      await startSession(current.signal);
+      await checkSession(current.signal);
       const response = await fetch("/api/agent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -371,12 +388,12 @@ export function AnalysisPanel({ active }: { active: boolean }) {
   );
 }
 
-export default function Home({ initialMode = "chat" }: { initialMode?: Mode | "travel" }) {
+export default function Home({ account, initialMode = "chat" }: { account: AccountDisplay; initialMode?: Mode | "travel" }) {
   const [mode, setMode] = useState<Mode | "travel">(initialMode);
   const [closed, setClosed] = useState(false);
   return (
     <main className={mode === "travel" && !closed ? "dashboard-shell travel-mode" : undefined}>
-      <header className="app-header"><div className="brand"><span className="brand-mark" aria-hidden="true">i.</span><div><h1>i-sofa</h1><p>Pomoc w wyborze. Przestrzeń na rozmowę.</p></div></div>{!closed && <button className="workspace-exit" type="button" aria-label="Wyjdź i zakończ bieżące rozmowy" onClick={() => setClosed(true)}>Wyjdź</button>}</header>
+      <header className="app-header"><div className="brand"><span className="brand-mark" aria-hidden="true">i.</span><div><h1>i-sofa</h1><p>Pomoc w wyborze. Przestrzeń na rozmowę.</p></div></div><div className="header-actions"><AccountMenu account={account} />{!closed && <button className="workspace-exit" type="button" aria-label="Wyjdź i zakończ bieżące rozmowy" onClick={() => setClosed(true)}>Wyjdź</button>}</div></header>
       {closed ? (
         <div className="closed">
           <p>Rozmowa została zakończona.</p>

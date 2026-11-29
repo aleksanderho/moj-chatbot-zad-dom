@@ -1,8 +1,8 @@
 import "server-only";
 import { tool } from "ai";
 import { z } from "zod";
-import { getSupabase } from "./supabase.ts";
-import { validSession } from "../app/travel-session.mjs";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { authenticateRequest } from "./auth.ts";
 import { createTaskBudget, TOOL_TIMEOUT_MS } from "../app/api/chat/task-budget.mjs";
 
 const keys = ["miasto", "ulubione_jedzenie", "styl_odpowiedzi", "hobby", "zawod", "jezyk", "ulubiony_kolor"] as const;
@@ -32,14 +32,25 @@ export function safeProfileValue(text: string, isName = false) {
     (!isName || /^[\p{L} -]{1,80}$/u.test(text));
 }
 
-export async function readProfileRecord() {
-  const { data, error } = await getSupabase().from("user_profiles").select("name,preferences").eq("id", 1).single();
-  if (error || !data) throw new Error("Nie udało się odczytać profilu.");
-  return data as { name: string | null; preferences: Record<string, unknown> };
+export async function readProfileRecord(db: SupabaseClient, signal?: AbortSignal) {
+  const query = db.from("user_profiles").select("name,preferences");
+  const { data, error } = await (signal ? query.abortSignal(signal) : query).maybeSingle();
+  if (error) throw new Error("Nie udało się odczytać profilu.");
+  return (data ?? { name: null, preferences: {} }) as { name: string | null; preferences: Record<string, unknown> };
 }
-export async function loadProfile(): Promise<UserProfile> {
-  const { data, error } = await getSupabase().from("user_profiles").select("name,preferences").eq("id", 1).maybeSingle();
-  if (error) throw new Error("Nie udało się odczytać profilu użytkownika.");
+
+// The unique user_id and its database default create at most one profile per user.
+// DO NOTHING preserves existing facts, including a concurrent first write.
+export async function ensureProfile(db: SupabaseClient, signal?: AbortSignal) {
+  const query = db.from("user_profiles").upsert({ preferences: {} }, {
+    onConflict: "user_id", ignoreDuplicates: true, defaultToNull: false,
+  });
+  const { error } = await (signal ? query.abortSignal(signal) : query);
+  if (error) throw new Error("Nie udało się utworzyć profilu.");
+}
+
+export async function loadProfile(db: SupabaseClient): Promise<UserProfile> {
+  const data = await readProfileRecord(db);
   const preferences: Record<string, string> = {};
   for (const key of keys) {
     const entry = data?.preferences?.[key];
@@ -64,7 +75,8 @@ export function createProfileTool(request: Request, currentText: string, budget:
     inputSchema: schema,
     execute: async input => {
       const deny = { ok: false, message: "Nie zapisano profilu: potrzebne są jednoznaczne, niewrażliwe fakty podane wprost o sobie." };
-      if (!validSession(request) || !budget.admit()) return { ok: false, message: "Nie zapisano profilu: sesja lub limit zadania nie pozwala na zapis." };
+      const { user, supabase: db } = await authenticateRequest(request);
+      if (!user || !db || !budget.admit()) return { ok: false, message: "Nie zapisano profilu: sesja lub limit zadania nie pozwala na zapis." };
       const parsed = schema.safeParse(input);
       if (!parsed.success || sensitive.test(currentText) || uncertain.test(currentText)) return deny;
       const data = parsed.data;
@@ -81,8 +93,19 @@ export function createProfileTool(request: Request, currentText: string, budget:
       try {
         const signal = AbortSignal.any([request.signal, budget.signal, AbortSignal.timeout(TOOL_TIMEOUT_MS)]);
         signal.throwIfAborted();
-        const { error } = await getSupabase().rpc("save_user_profile", { p_name: data.name ?? null, p_preferences: preferences }).abortSignal(signal);
-        if (error) throw error;
+        await ensureProfile(db, signal);
+        let saved = false;
+        for (let attempt = 0; attempt < 3 && !saved; attempt++) {
+          const current = await readProfileRecord(db, signal);
+          const { data: updated, error } = await db.from("user_profiles").update({
+            ...(data.name ? { name: data.name } : {}),
+            preferences: { ...current.preferences, ...preferences },
+          }).eq("user_id", user.id).eq("preferences", JSON.stringify(current.preferences))
+            .select("user_id").abortSignal(signal).maybeSingle();
+          if (error) throw error;
+          saved = Boolean(updated);
+        }
+        if (!saved) throw new Error("Profil zmienił się w trakcie zapisu.");
         return { ok: true, remembered: { ...(data.name ? { name: data.name } : {}), preferences } };
       } catch {
         return { ok: false, message: "Nie udało się zapisać profilu. Nie potwierdzaj zapamiętania." };

@@ -1,3 +1,4 @@
+import { mockAuth } from "./auth-fixtures.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chatPOST as POST } from "./agent-fixtures.mjs";
@@ -21,10 +22,10 @@ test("konfiguracja, walidacja, historia i strumień bez połączeń z modelem", 
   process.env.OPENROUTER_MODEL = "";
   const originalFetch = globalThis.fetch;
   let calls = 0;
-  globalThis.fetch = async () => {
+  globalThis.fetch = mockAuth(async () => {
     calls++;
     throw new Error("Unexpected network request");
-  };
+  });
   try {
     const missing = await POST(request([user("Cześć")]));
     assert.equal(missing.status, 503);
@@ -45,7 +46,7 @@ test("konfiguracja, walidacja, historia i strumień bez połączeń z modelem", 
     }, user("Jak mam na imię?", "u2")];
 
     const sentHistories = [];
-    globalThis.fetch = async (_url, options) => {
+    globalThis.fetch = mockAuth(async (_url, options) => {
       calls++;
       const body = JSON.parse(options.body);
       assert.equal(body.model, "test/model");
@@ -69,7 +70,7 @@ test("konfiguracja, walidacja, historia i strumień bez połączeń z modelem", 
           controller.close();
         },
       }), { headers: { "Content-Type": "text/event-stream" } });
-    };
+    });
     const streamed = await POST(request(history));
     assert.match(streamed.headers.get("content-type"), /text\/event-stream/);
     const output = await streamed.text();
@@ -128,9 +129,9 @@ test("konfiguracja, walidacja, historia i strumień bez połączeń z modelem", 
     assert.match(JSON.stringify(sentHistories.at(-1)), /Mam na imię Ola/);
 
     for (const code of [400, 401, 402, 403, 404, 429, 502, 503]) {
-      globalThis.fetch = async () => new Response(JSON.stringify({
+      globalThis.fetch = mockAuth(async () => new Response(JSON.stringify({
         error: { message: "private-provider-details", code },
-      }), { status: code, headers: { "Content-Type": "application/json" } });
+      }), { status: code, headers: { "Content-Type": "application/json" } }));
       const failed = await POST(request([user("Cześć")]));
       const failure = await failed.text();
       assert.match(failure, /OpenRouter \(/);

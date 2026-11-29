@@ -1,14 +1,15 @@
+import { mockAuth } from "./auth-fixtures.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Chat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { POST } from "../app/api/agent/route.ts";
-import { issueSession } from "../app/travel-session.mjs";
+import { issueSession } from "./auth-fixtures.mjs";
 import { createImageTool } from "../app/api/agent/image-tool.mjs";
 import { withLimitSummary } from "../app/api/chat/agent-loop.mjs";
 
 const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
-const request = (body, cookie = `travel_session=${issueSession()}`, origin) => new Request("http://localhost/api/agent", {
+const request = (body, cookie = `sb-auth-test-auth-token=${issueSession()}`, origin) => new Request("http://localhost/api/agent", {
   method: "POST", headers: { cookie, ...(origin ? { origin } : {}) }, body: typeof body === "string" ? body : JSON.stringify(body),
 });
 const user = text => ({ id: "user", role: "user", parts: [{ type: "text", text }] });
@@ -20,9 +21,9 @@ test("agent: sesja jest pierwsza dla obu trybów, także przy złym JSON i bez k
   process.env.OPENROUTER_MODEL = "";
   const previous = globalThis.fetch;
   let calls = 0;
-  globalThis.fetch = async () => { calls++; throw new Error("network forbidden"); };
+  globalThis.fetch = mockAuth(async () => { calls++; throw new Error("network forbidden"); });
   try {
-    for (const cookie of ["", "travel_session=fake"]) {
+    for (const cookie of ["", "sb-auth-test-auth-token=fake"]) {
       for (const body of ["bad json", { mode: "chat", messages: [user("Cześć")] }, { mode: "analyze", message: "Oferta" }]) {
         assert.equal((await POST(request(body, cookie))).status, 401);
       }
@@ -38,7 +39,7 @@ test("agent: generowanie obrazu w pętli, cały wynik do UI, tylko krótki tekst
   process.env.OPENROUTER_MODEL = "test/chat-model";
   const previous = globalThis.fetch;
   const sent = [];
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = mockAuth(async (_url, options) => {
     const body = JSON.parse(options.body);
     sent.push(body);
     if (body.modalities?.includes("image")) return Response.json({ model: "google/actual-image-model", choices: [{ index: 0, message: {
@@ -46,9 +47,9 @@ test("agent: generowanie obrazu w pętli, cały wynik do UI, tylko krótki tekst
     }, finish_reason: "stop" }] });
     if (!body.messages.some(item => item.role === "tool")) return stream({ tool_calls: [{ index: 0, id: "image-1", type: "function", function: { name: "generujObraz", arguments: JSON.stringify({ prompt: "Beżowa sofa w salonie" }) } }] }, "tool_calls");
     return stream({ content: "Obraz jest gotowy." }, "stop");
-  };
+  });
   try {
-    const cookie = `travel_session=${issueSession()}`;
+    const cookie = `sb-auth-test-auth-token=${issueSession()}`;
     const chat = new Chat({ transport: new DefaultChatTransport({ api: "http://localhost/api/agent", fetch: async (url, options) => {
       const headers = new Headers(options.headers); headers.set("cookie", cookie);
       const body = JSON.parse(options.body); body.mode = "chat"; body.generateImage = chat.messages.length <= 1;
@@ -76,7 +77,7 @@ test("agent: generowanie obrazu w pętli, cały wynik do UI, tylko krótki tekst
 
 test("narzędzie obrazu: błąd po polsku i bez pliku w toModelOutput", async () => {
   const previous = globalThis.fetch;
-  globalThis.fetch = async () => Response.json({ error: { message: "private-provider-details", code: 503 } }, { status: 503 });
+  globalThis.fetch = mockAuth(async () => Response.json({ error: { message: "private-provider-details", code: 503 } }, { status: 503 }));
   try {
     const tool = createImageTool({ apiKey: "test-key" });
     assert.equal(tool.inputSchema.safeParse({ prompt: "x".repeat(501) }).success, false);

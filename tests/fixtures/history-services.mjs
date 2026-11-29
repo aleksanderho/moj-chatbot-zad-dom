@@ -1,9 +1,13 @@
 // Ładowane wyłącznie przez testowy serwer Playwright, nigdy przez aplikację.
-const conversations = [];
-const messages = [];
-const profile = { id: 1, name: null, preferences: {} };
+import { authResponse } from "../auth-fixtures.mjs";
+import { createUserDataService } from "./user-data.mjs";
+const privateData = createUserDataService();
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, options = {}) => {
+  const auth = authResponse(input, options);
+  if (auth) return auth;
+  const privateResponse = await privateData.fetch(input, options);
+  if (privateResponse) return privateResponse;
   const url = new URL(typeof input === "string" ? input : input.url ?? String(input));
   if (url.hostname === "openrouter.ai") {
     const body = JSON.parse(options.body);
@@ -37,53 +41,16 @@ globalThis.fetch = async (input, options = {}) => {
       if (!systemText.includes('"name":"Ola"')) throw new Error("Brak profilu w nowej rozmowie");
       content = "Masz na imię Ola.";
     }
+    if (last.role === "user" && text === "Sprawdź profil konta B.") {
+      if (!systemText.includes('"name":"Jan"') || systemText.includes('"name":"Ola"') || systemText.includes("pierogi")) {
+        throw new Error("Instrukcja zawiera profil niewłaściwej osoby");
+      }
+      content = "Profil konta B: Jan; bez preferencji konta A.";
+    }
     return new Response(chunk({ role: "assistant", content: content.slice(0, 10) }) + chunk({ content: content.slice(10) }) + chunk({}, "stop") + "data: [DONE]\n\n", { headers: { "Content-Type": "text/event-stream" } });
   }
   if (url.hostname !== "database.example.test") return realFetch(input, options);
   const table = url.pathname.split("/").at(-1);
   if (table === "match_chunks") return Response.json([{ title: "Cennik", content: "Plan kosztuje 490 zł netto.\nWersja dokumentu z dnia zakupu.", similarity: 0.6789 }]);
-  if (table === "user_profiles") {
-    let matches = true;
-    const expected = url.searchParams.get("preferences");
-    if (expected) matches = JSON.stringify(profile.preferences) === expected.slice(3);
-    if (options.method === "PATCH" && matches) Object.assign(profile, JSON.parse(options.body));
-    return Response.json(new Headers(options.headers).get("accept")?.includes("vnd.pgrst.object") ? profile : matches ? [profile] : []);
-  }
-  if (table === "save_user_profile") {
-    const body = JSON.parse(options.body);
-    profile.name = body.p_name ?? profile.name;
-    Object.assign(profile.preferences, body.p_preferences);
-    return Response.json(profile);
-  }
-  if (table === "delete_owned_conversation") {
-    const body = JSON.parse(options.body);
-    const index = conversations.findIndex(row => row.id === body.p_conversation_id && row.owner_id === body.p_owner_id);
-    if (index === -1) return Response.json(false);
-    conversations.splice(index, 1);
-    for (let i = messages.length - 1; i >= 0; i--) if (messages[i].conversation_id === body.p_conversation_id) messages.splice(i, 1);
-    return Response.json(true);
-  }
-  const records = table === "conversations" ? conversations : messages;
-  if (options.method === "POST") {
-    const body = JSON.parse(options.body);
-    const values = Array.isArray(body) ? body : [body];
-    for (const value of values) {
-      if (records.some(row => row.id === value.id)) continue;
-      records.push({ ...value, created_at: new Date(Date.now() + records.length).toISOString(), position: records.length + 1 });
-    }
-    return new Response(null, { status: 201 });
-  }
-  let selected = records.filter(row => [...url.searchParams].every(([key, value]) => !value.startsWith("eq.") || String(row[key]) === value.slice(3)));
-  const order = url.searchParams.get("order");
-  if (order) {
-    const [column, direction] = order.split(",")[0].split(".");
-    selected = selected.toSorted((a, b) => (a[column] < b[column] ? -1 : a[column] > b[column] ? 1 : 0) * (direction === "desc" ? -1 : 1));
-  }
-  const offset = Number(url.searchParams.get("offset") ?? 0);
-  selected = selected.slice(offset, url.searchParams.has("limit") ? offset + Number(url.searchParams.get("limit")) : undefined);
-  if (url.searchParams.get("select")?.includes("messages(count)")) {
-    selected = selected.map(row => ({ ...row, messages: [{ count: messages.filter(message => message.conversation_id === row.id).length }] }));
-  }
-  return Response.json(selected);
+  throw new Error(`Unexpected shared database request: ${table}`);
 };
-

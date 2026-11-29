@@ -1,12 +1,15 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, signInContext } from "./fixtures.mjs";
+import { cookieName, otherUser } from "../auth-fixtures.mjs";
 
 test("historia: F5, kolejność, ponowienie i dwie oddzielne rozmowy", async ({ page, context }) => {
+  await context.clearCookies();
   const anonymous = await context.request.get("/api/conversations?list=1");
   expect(anonymous.status()).toBe(401);
   expect((await context.request.delete("/api/conversations?id=00000000-0000-4000-8000-000000000001")).status()).toBe(401);
   const deniedPage = await context.request.get("/history", { maxRedirects: 0 });
   expect(deniedPage.status()).toBe(307);
-  expect(deniedPage.headers().location).toBe("/?session=expired");
+  expect(new URL(deniedPage.headers().location, "http://127.0.0.1:3217").pathname).toBe("/login");
+  await signInContext(context);
 
   async function send(text) {
     await page.getByLabel("Wiadomość klienta", { exact: true }).fill(text);
@@ -61,9 +64,8 @@ test("historia: F5, kolejność, ponowienie i dwie oddzielne rozmowy", async ({ 
   await page.reload();
   await expect(page.locator(".message p")).toHaveText(["Rozmowa B — fotel", "Odpowiedź: Rozmowa B — fotel"]);
 
-  const owner = (await context.cookies()).find(cookie => cookie.name === "chat_owner");
-  await context.clearCookies({ name: "chat_owner" });
-  await context.addCookies([{ ...owner, value: "c".repeat(64) }]);
+  const owner = (await context.cookies()).find(cookie => cookie.name === cookieName);
+  await signInContext(context, otherUser);
   expect((await context.request.get(`/api/conversations?id=${firstId}`)).status()).toBe(404);
   expect((await context.request.delete(`/api/conversations?id=${firstId}`)).status()).toBe(404);
   expect((await (await context.request.get("/api/conversations?list=1")).json()).conversations).toEqual([]);

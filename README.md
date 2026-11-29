@@ -2,14 +2,135 @@
 
 Chatbot w Next.js App Router i TypeScript. Korzysta z Vercel AI SDK 6
 oraz `@openrouter/ai-sdk-provider`. Odpowiedzi pojawiają się strumieniowo,
-a serwer otrzymuje historię bieżącej rozmowy. Historia znika po odświeżeniu strony.
+a serwer odczytuje historię rozmowy z bazy danych.
+
+## Konta użytkowników — Supabase Auth
+
+Logowanie i rejestracja e-mailem i hasłem są dostępne pod `/login` (minimum 8 znaków).
+Ustaw `NEXT_PUBLIC_SUPABASE_URL` i `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` według `.env.example`.
+To publiczny klucz publishable, nigdy klucz secret. Zmienne muszą być dostępne już podczas builda.
+Dotychczasowe `SUPABASE_URL` i `SUPABASE_SECRET_KEY` służą wyłącznie wspólnej bazie wiedzy na serwerze.
+
+W Supabase Auth włącz dostawcę Email i rejestrację, ustaw minimalną długość hasła na 8.
+W URL Configuration ustaw Site URL oraz dopuszczone adresy przekierowania
+`http://127.0.0.1:3000/login/confirm` oraz `http://127.0.0.1:3000/login/confirm?next=**`
+i ich odpowiedniki na domenie produkcyjnej. Drugi wpis dopuszcza adres powrotu w parametrze `next`.
+Jeśli używasz `localhost`, dodaj również ten adres. Przy włączonym Confirm email użytkownik
+najpierw potwierdza e-mail; link wraca do wybranej strony aplikacji. Przy wyłączonym Confirm email
+Supabase zwraca sesję od razu po rejestracji. Aplikacja obsługuje oba ustawienia.
+
+`proxy.ts` odświeża sesję (`getClaims`) i przekierowuje niezalogowanych na `/login`.
+Strony i wszystkie metody API niezależnie potwierdzają użytkownika przez `getUser()`.
+API zwraca 401 przed odczytem danych i wywołaniem modelu. Klienci SSR są tworzeni dla każdego żądania,
+a odpowiedzi z sesją nie są cache'owane. Formularz korzysta bezpośrednio z Supabase Auth;
+`/login/confirm` jest publicznym callbackiem potwierdzenia e-maila, poza API aplikacji.
+
+### Logowanie przez Google
+
+Przycisk „Zaloguj przez Google” wysyła formularz do `POST /auth/google`.
+Klient serwerowy `@supabase/ssr` uruchamia `signInWithOAuth({ provider: 'google' })`
+i przekazuje ciasteczko PKCE wraz z przekierowaniem. `GET /auth/callback` wymienia kod
+przez `exchangeCodeForSession`, potwierdza użytkownika przez `getUser()` i zapisuje sesję
+w ciasteczkach. Te dwie trasy są publiczne; pozostałe strony i API zachowują kontrolę sesji.
+Nie potrzeba Google Client ID ani Client Secret w kodzie aplikacji.
+
+Adres callbacku powstaje z bieżącego żądania i nagłówka Host (domena i port przeglądarki),
+bez stałego localhost i bez zaufania do `X-Forwarded-Host`. `next` dopuszcza wyłącznie
+wewnętrzne ścieżki, z wykluczeniem tras logowania, `/auth`, `/api` i `/_next`.
+Odmowa, brak kodu lub błędny PKCE wracają do `/login` z komunikatem po polsku.
+
+W Supabase → Authentication → URL Configuration dopisz dla każdego używanego adresu
+aplikacji `<adres-aplikacji>/auth/callback` oraz `<adres-aplikacji>/auth/callback?next=**`.
+Dotyczy to osobno domeny produkcyjnej, localhost i 127.0.0.1, jeśli używasz obu lokalnie.
+Są to adresy powrotu do aplikacji; konfiguracja dostawcy Google pozostaje w Supabase.
+
+W rzeczywistym wyniku `auth.getUser()` po logowaniu Google sprawdzono pola
+`identities[provider=google].identity_data.full_name` i `avatar_url` (2026-11-29).
+Nagłówek dostaje z serwera tylko nazwę, e-mail i poprawny adres HTTPS zdjęcia z Google.
+Zdjęcie wyświetla zwykły `img`; brak zdjęcia nie blokuje konta. Te pola służą wyłącznie
+wyświetlaniu, a uprawnienia i RLS nadal korzystają ze zweryfikowanego `user.id`.
+Tymczasową diagnostykę rzeczywistego profilu usunięto po sprawdzeniu nazw pól.
+
+Nie są już potrzebne `CHAT_PASSWORD`, `SESSION_SECRET` ani `TRAVEL_SESSION_SECRET`.
+Rozmowy, wiadomości i profil korzystają z klienta publishable z sesją zalogowanej osoby.
+RLS ogranicza dostęp do własnych wierszy, a baza nadaje `user_id` przez `auth.uid()`.
+Aplikacja nie wysyła `user_id` w INSERT/UPSERT i nie używa starego `chat_owner` ani profilu `id = 1`.
+Profil powstaje przy pierwszym zapisie; unikalny `user_id` zapewnia jeden profil na osobę.
+`zapiszProfil` scala fakty z kontrolą równoległych zmian. Odczyt do instrukcji modelu używa tej samej sesji.
+Wspólne `documents`, `chunks` i `match_chunks` nadal używają klienta secret na serwerze.
+Schemat rozmów, wiadomości i profili nie jest zmieniany. Stare wiersze bez `user_id` nie są automatycznie
+przypisywane do nowych kont. Wylogowanie nie usuwa historii rozmów.
+
+### Baza wiedzy — SQL przygotowany, przełączenie aplikacji oczekuje
+
+W SQL Editor uruchom cały `supabase/migrations/20261129_knowledge_user_rls.sql` jako `postgres`.
+Skrypt dodaje `user_id` z domyślnym `auth.uid()`, zastępuje polityki tylko `documents` i `chunks`,
+ogranicza `match_chunks` do własnych dokumentów oraz dostosowuje funkcje atomowego zapisu/usuwania.
+Fragment musi należeć do tej samej osoby co dokument. Stare dane zostają z `user_id = NULL`
+i nie są widoczne dla kont; można je później świadomie przypisać lub zaimportować ponownie.
+Skrypt odbiera dostęp dawnemu klientowi secret: baza wiedzy będzie niedostępna między
+uruchomieniem SQL a przełączeniem kodu. Zgodnie z ustaloną kolejnością kod `/upload`
+i `searchKnowledge` zostanie przełączony dopiero po potwierdzeniu „wklejone”.
+
+`npm run test:rls` wykonuje SQL na lokalnym PostgreSQL (PGlite + pgvector), z RLS i dwoma kontami.
+Sprawdza także ponowne wykonanie migracji, stary szeroki dostęp, cudze identyfikatory,
+atomowe wycofanie błędnego importu i rozszerzenie vector w obu obsługiwanych schematach.
+To nie jest sprawdzenie konfiguracji zdalnego projektu Supabase.
+
+Po migracji wiedzy uruchom `supabase/migrations/20261129_assign_legacy_data.sql`
+w SQL Editor jako `postgres`, aby przypisać stare rekordy bez `user_id` do istniejącego
+konta `69ogang69@gmail.com`. UUID jest odczytywany z `auth.users`. Skrypt obejmuje
+rozmowy, wiadomości, dokumenty, fragmenty i profil; rekordy z właścicielem pozostają bez zmian.
+Zgodne profile są scalane z zachowaniem wszystkich preferencji. Konflikt imienia,
+preferencji lub właścicieli powiązanych rekordów wycofuje całą operację.
+Wynik SQL podaje UUID konta oraz liczby przeniesionych/scalonych wierszy.
+`npm run test:rls` sprawdza też przypisanie starych danych, ponowienie i wycofywanie zmian.
+Po wykonaniu sprawdź UUID w Table Editor i historię po zalogowaniu na wskazane konto.
+
+Cudzy identyfikator rozmowy daje „Nie znaleziono” przy wejściu na stronę, odczycie,
+zapisie i usuwaniu. Parametr `new=1` nie omija kontroli. Pusta nowa rozmowa ma adres
+`/?new=1`; ID pojawia się po zapisaniu pierwszej odpowiedzi. Powitanie i instrukcje modelu
+korzystają z profilu bieżącego konta, także po zmianie konta na tym samym komputerze.
+`tests/browser/user-isolation.spec.mjs` sprawdza widok i instrukcje modelu po zmianie konta.
+`node tests/http-user-isolation.mjs` wysyła zapytania HTTP do testowego serwera Next.js
+na porcie 3217 uruchomionego z `tests/fixtures/history-services.mjs` i testową konfiguracją
+z `playwright.config.mjs`; zapisuje wyniki w `test-results/http-user-isolation.json`.
+Ten serwer używa atrap Supabase Auth, danych i modelu; test nie korzysta z prywatnych sesji.
+
+### Sprawdzenie przypisania w Table Editor
+
+1. Zaloguj się w aplikacji i wyślij nową wiadomość, np. „Test przypisania rozmowy do konta”.
+   Zaczekaj na zakończenie odpowiedzi; identyfikator rozmowy jest w adresie `?conversation=…`.
+2. W Supabase otwórz Authentication → Users i skopiuj UUID swojego użytkownika.
+3. W Table Editor → `conversations` odfiltruj `id` równy identyfikatorowi z adresu.
+   `user_id` powinien być równy UUID z Authentication. W `messages` użyj filtra
+   `conversation_id` — wiadomość użytkownika i odpowiedź powinny mieć ten sam `user_id`.
+4. Po podaniu imienia w czacie lub zapisie profilu sprawdź `user_profiles`, filtrując po `user_id`.
+   Zalogowanie na drugie konto powinno pokazać osobną historię i osobny profil.
+
+Table Editor używany przez administratora może pokazać wiersze wszystkich kont;
+widoczność danych w aplikacji ogranicza sesja użytkownika i RLS.
+
+Adres chronionej strony (razem z parametrami) jest zapamiętywany w `next`. Logowanie,
+rejestracja i potwierdzenie e-maila dopuszczają wyłącznie ścieżki wewnątrz aplikacji.
+Podczas wysyłki formularz jest zablokowany i pokazuje „Chwileczkę…”.
+Wylogowanie usuwa prywatny widok i jego stan we wszystkich otwartych kartach aplikacji.
+Przed zapisaniem strony w pamięci przeglądarki widok jest usuwany; przywrócenie przez
+„Wstecz” ponownie sprawdza sesję na serwerze.
+
+Dokumentacja: https://supabase.com/docs/guides/auth/server-side/nextjs
+
+Sprawdzenie: `npm run build`, `npm run test:auth`, `npm run test:chat`.
+W przeglądarce otwórz `/history` bez logowania (powrót do `/login`), utwórz konto lub zaloguj się,
+sprawdź e-mail w nagłówku i przycisk „Wyloguj”. Bez ciasteczek `POST /api/agent`
+oraz `GET /api/conversations` muszą zwracać 401, także przy błędnej treści żądania.
 
 ## Wspólny endpoint agenta
 
 Czat, analiza JSON i generowanie obrazów korzystają z POST /api/agent.
-Endpoint najpierw sprawdza podpisaną sesję (401 bez sesji), potem pochodzenie
-żądania i jego treść. Interfejs rozpoczyna anonimową sesję przez istniejące
-/api/travel/session przed pierwszym żądaniem agenta.
+Endpoint najpierw weryfikuje użytkownika w Supabase Auth (401 bez użytkownika), potem pochodzenie
+żądania i jego treść. `/api/travel/session` sprawdza istniejące logowanie przed wysłaniem wiadomości;
+nie wydaje już anonimowych sesji.
 
 - mode: "chat" — historia messages, streamText, maksymalnie 5 kroków przez
   stepCountIs(5) w zainstalowanym AI SDK 6. Narzędzia warsztatowe, aktualnyCzas,
@@ -228,8 +349,8 @@ W zwykłym czacie sprawdź zachowany streaming i historię:
 
 Sprawdź kategorię, szkic, informację do sprawdzenia i `needs_review`, krótką uprzejmą polszczyznę i stopniowe
 pojawianie się tekstu. Historia powinna być zachowana w kolejnych wiadomościach.
-W tym projekcie nie ma implementacji hasła ani sesji logowania; historia
-rozmowy jest przechowywana w pamięci przeglądarki do odświeżenia strony.
+Projekt korzysta z Supabase Auth. Historia rozmów pozostaje w bazie i jest powiązana
+z kontem użytkownika przez `user_id` oraz RLS.
 
 Test ręczny po publikacji: wyślij „Mam na imię Ola”, a potem „Jak mam na imię?”.
 Sprawdź zachowanie kontekstu. Poproś też o dłuższą odpowiedź i sprawdź,
@@ -291,8 +412,8 @@ Po zmianie zmiennych wykonaj nowy deployment.
 
 ## Misja podróży
 
-Strona `/dashboard` działa bez hasła (zgodnie z wybranym ustawieniem). Zakładki: Zwykły tekst, Analiza JSON, Misja podróży.
-Nowy endpoint `/api/travel` wymaga podpisanej sesji anonimowej, tworzonej przez `/api/travel/session`. To sesja techniczna, a nie logowanie ani ograniczenie dostępu do dashboardu.
+Strona `/dashboard` wymaga zalogowania przez Supabase Auth. Zakładki: Zwykły tekst, Analiza JSON, Misja podróży.
+Endpoint `/api/travel` weryfikuje użytkownika przed pobraniem danych i wywołaniem modelu.
 
 Karty korzystają ze wspólnych narzędzi w `app/api/chat/tools.mjs`: Open-Meteo, NBP, Nager.Date, Wikipedia i zegar serwera z bazą stref IANA. Wybrany termin dotyczy pogody i najbliższych świąt; kursy oraz różnica czasu są aktualne w chwili pobrania. Prognoza obejmuje najbliższe 16 dni. Odśwież ponawia wszystkie zapytania. Niepowodzenie pojedynczego źródła zostaje pokazane na jego karcie.
 
@@ -302,6 +423,6 @@ Powiązanie kraju z walutami: snapshot Unicode CLDR pobrany 2026-11-15 z https:/
 
 ### Wdrożenie na Vercel
 
-W ustawieniach projektu Vercel ustaw `OPENROUTER_API_KEY` oraz `OPENROUTER_MODEL` dla środowiska Production. Opcjonalny `TRAVEL_SESSION_SECRET` pozwala używać osobnego sekretu sesji; bez niego podpis jest wyprowadzany z klucza OpenRouter. Sekret jest stały między instancjami funkcji, a jego wartości nie trafiają do przeglądarki. Plik `.env.local` nie jest wysyłany do GitHub. Dashboard pozostaje bez hasła, zgodnie z wybranym ustawieniem.
+W ustawieniach projektu Vercel ustaw zmienne z `.env.example`, w tym oba `NEXT_PUBLIC_SUPABASE_*`, przed buildem. Plik `.env.local` nie jest wysyłany do GitHub. Dashboard wymaga konta użytkownika.
 
 Zmiany wysłane na produkcyjną gałąź repozytorium uruchamiają wdrożenie, jeśli projekt Vercel jest połączony z tym repozytorium. Notatki pozostają tymczasowe i mogą różnić się między instancjami serwera — trwały zapis wymaga bazy danych.

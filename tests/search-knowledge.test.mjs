@@ -1,13 +1,14 @@
+import { mockAuth } from "./auth-fixtures.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createSearchKnowledgeTool } from "../lib/search-knowledge.ts";
 import { createTaskBudget } from "../app/api/chat/task-budget.mjs";
-import { issueSession } from "../app/travel-session.mjs";
+import { issueSession } from "./auth-fixtures.mjs";
 import { POST } from "../app/api/agent/route.ts";
 import { systemPrompt } from "../app/api/chat/instructions.mjs";
 
 test("searchKnowledge: sesja, model, RPC, kolejność, pusta baza i błędy", async () => {
-  process.env.TRAVEL_SESSION_SECRET="test-session";
+
   process.env.OPENROUTER_API_KEY="test-key";
   process.env.OPENROUTER_EMBEDDING_MODEL="openai/text-embedding-3-small";
   process.env.SUPABASE_URL="https://database.example.test";
@@ -15,7 +16,7 @@ test("searchKnowledge: sesja, model, RPC, kolejność, pusta baza i błędy", as
   const original=globalThis.fetch;
   const calls=[];
   let fail=false,empty=false,dimension=1536;
-  globalThis.fetch=async(input,options={})=>{
+  globalThis.fetch=mockAuth(async(input,options={})=>{
     const url=new URL(typeof input==="string"?input:input.url??String(input));
     const body=JSON.parse(options.body);
     calls.push({url,body});
@@ -30,9 +31,9 @@ test("searchKnowledge: sesja, model, RPC, kolejność, pusta baza i błędy", as
     assert.equal(url.searchParams.get("similarity"),"not.is.null");
     if(fail)return Response.json({message:"secret error details"},{status:500});
     return Response.json(empty?[]:[{title:"Regulamin",content:"Zasady.",similarity:0.5},{title:"Cennik",content:"Plan kosztuje 490 zł.",similarity:0.9},{title:"Oferta",content:"Plan Start.",similarity:0.7}]);
-  };
+  });
   const budget=createTaskBudget();
-  const request=new Request("http://localhost/api/agent",{headers:{cookie:`travel_session=${issueSession()}`}});
+  const request=new Request("http://localhost/api/agent",{headers:{cookie:`sb-auth-test-auth-token=${issueSession()}`}});
   const invoke=(req=request)=>createSearchKnowledgeTool(req,budget).execute({question:"Ile kosztuje plan?"});
   try {
     assert.equal((await POST(new Request("http://localhost/api/agent",{method:"POST",body:"bad"}))).status,401);

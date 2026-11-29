@@ -1,3 +1,4 @@
+import { mockAuth } from "./auth-fixtures.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Chat } from "@ai-sdk/react";
@@ -28,14 +29,14 @@ test("vision: plik trafia do modelu, miniatura pozostaje w historii, ID pochodzi
   const previous = globalThis.fetch;
   const sent = [];
   let omitModel = false;
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = mockAuth(async (_url, options) => {
     sent.push(JSON.parse(options.body));
     const chunk = (delta, finish_reason = null) => `data: ${JSON.stringify({ id: "reply", object: "chat.completion.chunk", created: 1,
       ...(omitModel ? {} : { model: "test/actual-vision-model" }),
       choices: [{ index: 0, delta, finish_reason }],
     })}\n\n`;
     return new Response(chunk({ content: "Widzę zdjęcie." }) + chunk({}, "stop") + "data: [DONE]\n\n", { headers: { "Content-Type": "text/event-stream" } });
-  };
+  });
   try {
     const chat = new Chat({ transport: new DefaultChatTransport({ api: "http://localhost/api/agent", fetch: async (url, options) => chatPOST(new Request(url, options)) }) });
     await chat.sendMessage({ text: "Co widzisz?", files: [photo] });

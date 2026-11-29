@@ -1,10 +1,12 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, signInContext } from "./fixtures.mjs";
 
 test("profil: edycja, usuwanie pozycji, czyszczenie i aktualne powitanie", async ({ page, context }) => {
+  await context.clearCookies();
   expect((await context.request.get("/profile", { maxRedirects: 0 })).status()).toBe(307);
   for (const method of ["GET", "PATCH", "DELETE"]) {
     expect((await context.request.fetch("/api/profile", { method })).status()).toBe(401);
   }
+  await signInContext(context);
   await page.goto("/?new=1");
   await expect(page.getByRole("button", { name: "Nowa rozmowa", exact: true })).toBeEnabled();
   await context.request.delete("/api/profile");

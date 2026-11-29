@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { analyzeMessage, analysisFailure } from "./analysis.mjs";
+import { authenticateRequest } from "../../../lib/auth.ts";
 
 const requestSchema = z.strictObject({ message: z.string().trim().min(1).max(20000) });
 
 export async function handleAnalyze(request: Request, body: unknown) {
+  if (!(await authenticateRequest(request)).user) return new Response("Sesja wygasła. Zaloguj się ponownie.", { status: 401 });
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   const model = process.env.OPENROUTER_MODEL?.trim();
   const headers = { "Cache-Control": "no-store" };

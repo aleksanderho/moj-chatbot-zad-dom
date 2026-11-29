@@ -1,3 +1,4 @@
+import { mockAuth } from "./auth-fixtures.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzePOST as POST } from "./agent-fixtures.mjs";
@@ -73,7 +74,7 @@ test("API analizy: wyłącznie lokalne atrapy metadanych i OpenRouter", async (t
   let generationCalls = 0;
   let metadataCalls = 0;
   let sent;
-  globalThis.fetch = async (url, options) => {
+  globalThis.fetch = mockAuth(async (url, options) => {
     if (options?.signal?.aborted) throw options.signal.reason;
     if (String(url) === "https://openrouter.ai/api/v1/models") {
       metadataCalls++;
@@ -89,7 +90,7 @@ test("API analizy: wyłącznie lokalne atrapy metadanych i OpenRouter", async (t
       choices: [{ index: 0, message: { role: "assistant", content, ...(refusal ? { refusal } : {}) }, finish_reason: finish }],
       usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
     });
-  };
+  });
   const assertFailure = async (expected, status) => {
     const response = await POST(request());
     assert.equal(response.status, status);

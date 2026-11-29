@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.mjs";
 
 test("narzędzie zapisuje profil, potwierdza go i używa w nowej rozmowie", async ({ page }) => {
   await page.goto("/");

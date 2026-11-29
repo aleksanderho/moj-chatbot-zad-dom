@@ -4,24 +4,26 @@ import { currencyCodes, firstSentences, travelReport } from "../app/api/travel/t
 import { timeDifferenceMinutes } from "../app/api/chat/tools.mjs";
 import { POST } from "../app/api/travel/route.ts";
 import { POST as sessionPOST } from "../app/api/travel/session/route.ts";
-import { validSession, sameOrigin } from "../app/travel-session.mjs";
+import { sameOrigin } from "../lib/request-origin.ts";
+import { authCookie, mockAuth } from "./auth-fixtures.mjs";
 
 test("sesja: brak lub fałszywa sesja daje 401 przed wywołaniem źródeł i modelu", async () => {
   assert.equal(sameOrigin(new Request("http://localhost:3000/api/travel", { headers: { host: "127.0.0.1:3000", origin: "http://127.0.0.1:3000" } })), true);
   const previous = globalThis.fetch;
-  globalThis.fetch = async () => { throw new Error("Nie wolno wywołać źródła bez sesji"); };
+  globalThis.fetch = mockAuth(async () => { throw new Error("Nie wolno wywołać źródła bez sesji"); });
   try {
     for (const cookie of ["", "travel_session=fake"]) {
       const response = await POST(new Request("http://localhost/api/travel", { method: "POST", headers: { cookie }, body: "{}" }));
       assert.equal(response.status, 401);
     }
-    const session = await sessionPOST(new Request("http://localhost/api/travel/session", { method: "POST" }));
-    const cookie = session.headers.get("set-cookie");
-    assert.match(cookie, /HttpOnly; SameSite=Strict/);
-    assert.equal(validSession(new Request("http://localhost", { headers: { cookie } })), true);
+    assert.equal((await sessionPOST(new Request("http://localhost/api/travel/session", { method: "POST" }))).status, 401);
+    const cookie = authCookie();
+    const session = await sessionPOST(new Request("http://localhost/api/travel/session", { method: "POST", headers: { cookie } }));
+    assert.equal(session.status, 200);
+    assert.equal(session.headers.get("set-cookie"), null);
     const response = await POST(new Request("http://localhost/api/travel", { method: "POST", headers: { cookie }, body: JSON.stringify({ miasto: "x", dzien: "bad" }) }));
     assert.equal(response.status, 400);
-    const crossOrigin = await sessionPOST(new Request("http://localhost/api/travel/session", { method: "POST", headers: { origin: "https://other.example" } }));
+    const crossOrigin = await sessionPOST(new Request("http://localhost/api/travel/session", { method: "POST", headers: { cookie, origin: "https://other.example" } }));
     assert.equal(crossOrigin.status, 403);
   } finally { globalThis.fetch = previous; }
 });

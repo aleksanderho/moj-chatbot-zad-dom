@@ -1,4 +1,36 @@
 :root { color-scheme: light; --accent: #ece3db; --ink: #292723; --muted: #6b655f; --line: #e9e6e2; }
+.login-shell { width: min(520px, 100%); height: auto; min-height: 100dvh; padding: 32px; }
+.login-brand { display: inline-flex; align-self: flex-start; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; font-size: 22px; font-weight: 600; }
+.login-content { margin: auto 0; padding: 64px 0; animation: login-enter .35s ease-out; }
+.login-content h1 { font-family: Georgia, serif; font-size: clamp(28px, 6vw, 36px); font-weight: 400; line-height: 1.2; }
+.login-intro { margin: 16px 0 28px; color: var(--muted); }
+.login-tabs { display: flex; gap: 4px; padding: 4px; background: #f7f6f4; border: 1px solid var(--line); border-radius: 14px; }
+.login-tabs button { flex: 1; padding-inline: 12px; }
+.login-tabs button[aria-selected="false"] { background: transparent; color: var(--muted); }
+.login-form { display: flex; flex-direction: column; padding-top: 24px; }
+.login-form label { margin: 0 0 6px; font-weight: 600; }
+.login-form input { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid #aaa39b; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; }
+.login-form input[type="email"] { margin-bottom: 20px; }
+.login-form input[aria-invalid="true"] { border-color: #8b3430; }
+.login-hint { margin: 6px 0 20px; color: var(--muted); font-size: 14px; }
+.login-submit { width: 100%; }
+.google-login button { width: 100%; background: white; border-color: #aaa39b; }
+.login-divider { margin: 16px 0; text-align: center; color: var(--muted); font-size: 14px; }
+.login-notice { padding: 12px 0; color: #285641; }
+.login-form .error { margin: 0 0 16px; }
+.header-actions, .account-menu { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; min-width: 0; }
+.header-actions { max-width: 60%; }
+.account-email { max-width: 240px; overflow-wrap: anywhere; font-size: 14px; color: var(--muted); }
+.account-identity { display: flex; flex-direction: column; min-width: 0; max-width: 240px; }
+.account-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.account-avatar { flex-shrink: 0; border-radius: 50%; object-fit: cover; }
+.account-menu button { padding-inline: 14px; }
+.account-menu .error { flex-basis: 100%; margin: 0; font-size: 14px; }
+.session-transition { min-height: 100dvh; display: grid; place-items: center; color: var(--muted); }
+.login-shell :focus-visible, .account-menu button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@keyframes login-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .login-content { animation: none; } }
+@media (max-width: 640px) { .app-header { flex-wrap: wrap; } .header-actions { max-width: 100%; width: 100%; justify-content: flex-start; } .account-menu { justify-content: flex-start; } .account-email { max-width: 100%; } .login-shell { padding: 24px; } .login-content { padding: 40px 0; } }
 .history-shell { height: auto; min-height: 100dvh; padding-bottom: 32px; }
 .history-actions { display: flex; padding: 24px 0; }
 .history-new, .history-back { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px; border-radius: 12px; color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 600; transition: background .18s, transform .18s; }

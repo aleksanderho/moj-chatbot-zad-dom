@@ -1,3 +1,4 @@
+import { mockAuth } from "./auth-fixtures.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Chat } from "@ai-sdk/react";
@@ -10,7 +11,7 @@ test("wyszukiwanie native: konfiguracja, źródła i trwały czas pobrania docie
   const previous = globalThis.fetch;
   let sent;
   const before = Date.now();
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = mockAuth(async (_url, options) => {
     sent = JSON.parse(options.body);
     const chunk = (delta, finish_reason = null) => `data: ${JSON.stringify({
       id: "reply", object: "chat.completion.chunk", created: 1, model: "test/model",
@@ -20,7 +21,7 @@ test("wyszukiwanie native: konfiguracja, źródła i trwały czas pobrania docie
       { type: "url_citation", url_citation: { url: "https://example.com/news", title: "Aktualności" } },
       { type: "url_citation", url_citation: { url: "https://example.org/prices" } },
     ] }) + chunk({}, "stop") + "data: [DONE]\n\n", { headers: { "Content-Type": "text/event-stream" } });
-  };
+  });
   try {
     const chat = new Chat({ transport: new DefaultChatTransport({ api: "http://localhost/api/agent", fetch: async (url, options) => POST(new Request(url, options)) }) });
     await chat.sendMessage({ text: "Sprawdź aktualne informacje" });

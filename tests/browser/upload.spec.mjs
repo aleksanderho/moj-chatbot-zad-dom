@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.mjs";
 
 test("lista, etapy, blokada wysyłki, potwierdzenia i błąd", async ({page,context})=>{
   await context.request.post("/api/travel/session");
@@ -68,8 +68,9 @@ test("lista, etapy, blokada wysyłki, potwierdzenia i błąd", async ({page,cont
   expect(deletes).toBe(1);
 });
 
-test("brak sesji chroni stronę i wszystkie operacje",async({page,request})=>{
-  await page.goto("/upload");await expect(page).toHaveURL(/session=expired/);
+test("brak sesji chroni stronę i wszystkie operacje",async({page,request,context})=>{
+  await context.clearCookies();
+  await page.goto("/upload");await expect(page).toHaveURL(/\/login\?next=%2Fupload$/);
   expect((await request.get("/api/documents")).status()).toBe(401);
   expect((await request.post("/api/documents",{data:{title:"X",text:"Y"}})).status()).toBe(401);
   expect((await request.delete("/api/documents",{data:{id:10}})).status()).toBe(401);

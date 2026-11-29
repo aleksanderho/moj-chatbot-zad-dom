@@ -2,12 +2,11 @@ import { requiresKnowledgeSearch, knowledgeStepPolicy } from "../../../lib/knowl
 import { createSearchKnowledgeTool } from "../../../lib/search-knowledge.ts";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { APICallError, convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, streamText, stepCountIs } from "ai";
-import { chatOwner, openConversation, loadMessages, messageText, saveTurn, storageError } from "../../../lib/chat-store.ts";
-import { validSession } from "../../travel-session.mjs";
+import { openConversation, loadMessages, messageText, saveTurn, storageError, ConversationNotFoundError } from "../../../lib/chat-store.ts";
+import { authenticateRequest } from "../../../lib/auth.ts";
 import { loadProfile, profileInstruction, createProfileTool } from "../../../lib/user-profile.ts";
 import { withLimitSummary } from "./agent-loop.mjs";
 import { createTaskBudget } from "./task-budget.mjs";
-import { randomUUID } from "node:crypto";
 import { createTools, STEP_LIMIT } from "./tools.mjs";
 import { z } from "zod";
 import { systemPrompt } from "./instructions.mjs";
@@ -65,7 +64,8 @@ const requestSchema = z.object({
 });
 
 export async function handleChat(request: Request, body: unknown) {
-  if (!validSession(request)) return new Response("Sesja wygasła. Rozpocznij rozmowę ponownie.", { status: 401 });
+  const { user, supabase: db } = await authenticateRequest(request);
+  if (!user || !db) return new Response("Sesja wygasła. Zaloguj się ponownie.", { status: 401 });
   const started = performance.now();
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   const model = process.env.OPENROUTER_MODEL?.trim();
@@ -88,17 +88,16 @@ export async function handleChat(request: Request, body: unknown) {
   }
 
   const conversationId = parsed.data.conversationId;
-  const persistenceOwner = chatOwner(request);
   let messages;
   let profile;
   try {
-    profile = await loadProfile();
-    await openConversation(conversationId, persistenceOwner.id, messageText(lastMessage));
-    const history = await loadMessages(conversationId);
+    profile = await loadProfile(db);
+    await openConversation(db, conversationId, messageText(lastMessage));
+    const history = await loadMessages(db, conversationId);
     const savedReply = history.find(message => message.id === `reply-${lastMessage.id}`);
     if (savedReply) {
       return createUIMessageStreamResponse({
-        headers: { "Cache-Control": "no-store", "Set-Cookie": persistenceOwner.cookie },
+        headers: { "Cache-Control": "no-store" },
         stream: createUIMessageStream({ execute: ({ writer }) => {
           writer.write({ type: "start", messageId: savedReply.id, messageMetadata: savedReply.metadata });
           writer.write({ type: "text-start", id: "replay" });
@@ -109,14 +108,14 @@ export async function handleChat(request: Request, body: unknown) {
       });
     }
     messages = [...history, lastMessage];
-  } catch {
+  } catch (error) {
+    if (error instanceof ConversationNotFoundError) return new Response(error.message, { status: 404 });
     return new Response(storageError, { status: 503 });
   }
 
   try {
     const openrouter = createOpenRouter({ apiKey });
-    const existingOwner = request.headers.get("cookie")?.match(/(?:^|;\s*)chat_notes=([a-f0-9-]{36})(?:;|$)/)?.[1];
-    const owner = existingOwner ?? randomUUID();
+    const owner = user.id;
     const budget = createTaskBudget({ signal: request.signal, timeoutMs: Math.max(1, 60000 - (performance.now() - started)) });
     const tools = {
       ...createTools({ model, owner, signal: budget.signal, budget }),
@@ -134,7 +133,7 @@ export async function handleChat(request: Request, body: unknown) {
       stopWhen: [stepCountIs(STEP_LIMIT), () => Boolean(budget.reason)],
       prepareStep: async ({ stepNumber }) => {
         budget.steps++;
-        const currentProfile = stepNumber === 0 ? profile : await loadProfile();
+        const currentProfile = stepNumber === 0 ? profile : await loadProfile(db);
         return {
           system: systemPrompt(parsed.data.stepByStep) + "\n\n" + profileInstruction(currentProfile) + (needsKnowledge ? "\nW tej turze wymagane jest świeże searchKnowledge. Wcześniejsze błędy z historii nie opisują stanu obecnej próby. Dla doprecyzowania produktu połącz je z poprzednim pytaniem użytkownika, np. Bella po pytaniu o cenę oznacza pytanie o cenę sofy Bella." : ""),
           ...knowledgeStepPolicy(needsKnowledge, stepNumber),
@@ -155,8 +154,6 @@ export async function handleChat(request: Request, body: unknown) {
     });
 
     const headers = new Headers({ "Cache-Control": "no-store" });
-    headers.append("Set-Cookie", persistenceOwner.cookie);
-    if (!existingOwner) headers.append("Set-Cookie", `chat_notes=${owner}; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`);
     let failed = false;
     const stream = createUIMessageStream({
       originalMessages: messages,
@@ -179,7 +176,7 @@ export async function handleChat(request: Request, body: unknown) {
       }).pipeThrough(withLimitSummary(budget)));
       },
       onFinish: async ({ responseMessage, isAborted, outcome, finishReason }) => {
-        if (finishReason && outcome.status !== "failed" && !isAborted && !failed && !request.signal.aborted) await saveTurn(conversationId, lastMessage, responseMessage);
+        if (finishReason && outcome.status !== "failed" && !isAborted && !failed && !request.signal.aborted) await saveTurn(db, conversationId, lastMessage, responseMessage);
       },
       onError: () => storageError,
     });

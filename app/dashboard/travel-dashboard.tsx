@@ -2,4 +2,5 @@
 
 import ChatWorkspace from "../chat-workspace";
 
-export default function TravelDashboard() { return <ChatWorkspace initialMode="travel" />; }
+import type { AccountDisplay } from "../../lib/account-display";
+export default function TravelDashboard({ account }: { account: AccountDisplay }) { return <ChatWorkspace account={account} initialMode="travel" />; }

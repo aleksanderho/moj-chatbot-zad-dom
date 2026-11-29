@@ -1,3 +1,4 @@
+import { mockAuth } from "./auth-fixtures.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Chat } from "@ai-sdk/react";
@@ -35,7 +36,7 @@ test("Stop przerywa strumień SDK i sygnał serwera, zachowuje wynik i pozwala w
   let serverAborted = false;
   let receivedText;
   const textReady = new Promise(resolve => { receivedText = resolve; });
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = mockAuth(async (_url, options) => {
     calls++;
     const chunk = text => `data: ${JSON.stringify({ id: "reply", object: "chat.completion.chunk", created: 1, model: "test/model", choices: [{ index: 0, delta: { content: text }, finish_reason: null }] })}\n\n`;
     return new Response(new ReadableStream({ start(controller) {
@@ -48,7 +49,7 @@ test("Stop przerywa strumień SDK i sygnał serwera, zachowuje wynik i pozwala w
         controller.error(options.signal.reason);
       }, { once: true });
     } }), { headers: { "Content-Type": "text/event-stream" } });
-  };
+  });
   try {
     const chat = new Chat({ transport: new DefaultChatTransport({ api: "http://localhost/api/agent", fetch: async (url, options) => POST(new Request(url, options)) }) });
     chat['~registerMessagesCallback'](() => {

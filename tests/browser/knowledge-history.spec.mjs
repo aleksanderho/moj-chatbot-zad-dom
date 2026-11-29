@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures.mjs";
 
 test("źródła przechodzą przez zapis, F5, historię i ponowienie odpowiedzi", async ({page,context})=>{
  await page.goto("/?new=1");

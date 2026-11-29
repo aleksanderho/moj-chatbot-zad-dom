@@ -1,4 +1,5 @@
 "use client";
+import { loginAfterSessionExpired } from "../../lib/private-screen";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -43,7 +44,8 @@ export default function TravelPanel({ active }: { active: boolean }) {
     setBusy(true); setError("");
     try {
       const session = await fetch("/api/travel/session", { method: "POST", signal: controller.signal });
-      if (!session.ok) throw new Error("Nie udało się rozpocząć sesji. Odśwież stronę.");
+      if (session.status === 401) loginAfterSessionExpired();
+      if (!session.ok) throw new Error("Sesja wygasła. Zaloguj się ponownie.");
       const response = await fetch("/api/travel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(query), signal: controller.signal });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "Nie udało się pobrać danych.");

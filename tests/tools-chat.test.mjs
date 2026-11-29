@@ -1,9 +1,11 @@
+import { createUserDataService } from "./fixtures/user-data.mjs";
+import { mockAuth } from "./auth-fixtures.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Chat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { POST as agentPOST } from "../app/api/agent/route.ts";
-import { issueSession } from "../app/travel-session.mjs";
+import { issueSession } from "./auth-fixtures.mjs";
 import { randomUUID } from "node:crypto";
 
 const conversationIds = new Map();
@@ -14,7 +16,7 @@ async function POST(request) {
   if (!conversationIds.has(chatId)) conversationIds.set(chatId, randomUUID());
   return agentPOST(new Request(request.url, {
     method: "POST", signal: request.signal,
-    headers: { cookie: `travel_session=${issueSession()}; chat_owner=${"a".repeat(64)}` },
+    headers: { cookie: `sb-auth-test-auth-token=${issueSession()}; chat_owner=${"a".repeat(64)}` },
     body: JSON.stringify({ ...body, mode: "chat", conversationId: conversationIds.get(chatId) }),
   }));
 }
@@ -24,28 +26,17 @@ test("narzędzia w strumieniu, wynik dla modelu, kolejna wiadomość i limit 5 k
   process.env.OPENROUTER_MODEL = "test/model";
   process.env.SUPABASE_URL = "https://database.example.test";
   process.env.SUPABASE_SECRET_KEY = "test-secret";
-  const conversations = [];
-  const messages = [];
+  const privateData = createUserDataService();
   const previous = globalThis.fetch;
   let calls = 0;
   let repeat = false;
   let batch = false;
   let failTool = false;
   const bodies = [];
-  globalThis.fetch = async (_url, options = {}) => {
+  globalThis.fetch = mockAuth(async (_url, options = {}) => {
     const url = new URL(typeof _url === "string" ? _url : _url.url ?? String(_url));
-    if (url.hostname === "database.example.test") {
-      const table = url.pathname.split("/").at(-1);
-      if (table === "user_profiles") return Response.json({ id: 1, name: null, preferences: {} });
-      const records = table === "conversations" ? conversations : messages;
-      if (options.method === "POST") {
-        const body = JSON.parse(options.body);
-        for (const row of Array.isArray(body) ? body : [body]) records.push({ ...row, position: records.length + 1 });
-        return new Response(null, { status: 201 });
-      }
-      const selected = records.filter(row => [...url.searchParams].every(([key, value]) => !value.startsWith("eq.") || String(row[key]) === value.slice(3)));
-      return Response.json(table === "conversations" ? selected[0] ?? null : selected);
-    }
+    const privateResponse = await privateData.fetch(_url, options);
+    if (privateResponse) return privateResponse;
     assert.equal(url.hostname, "openrouter.ai");
     const body = JSON.parse(options.body);
     bodies.push(body);
@@ -54,7 +45,7 @@ test("narzędzia w strumieniu, wynik dla modelu, kolejna wiadomość i limit 5 k
     const delta = useTool ? { tool_calls: Array.from({ length: batch ? 5 : 1 }, (_, index) => ({ index, id: `call-${calls}-${index}`, type: "function", function: { name: "kalkulator", arguments: JSON.stringify({ dzialanie: failTool ? "podziel" : "pomnoz", a: 12, b: failTool ? 0 : 3 }) } })) } : { content: "Wynik: 36" };
     const chunk = (delta, finish_reason) => `data: ${JSON.stringify({ id: "reply", object: "chat.completion.chunk", created: 1, model: "test/model", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
     return new Response(chunk(delta, null) + chunk({}, useTool ? "tool_calls" : "stop") + "data: [DONE]\n\n", { headers: { "Content-Type": "text/event-stream" } });
-  };
+  });
   try {
     const chat = new Chat({ transport: new DefaultChatTransport({ api: "http://localhost/api/agent", fetch: async (url, options) => POST(new Request(url, options)) }) });
     await chat.sendMessage({ text: "Oblicz 12 razy 3" });
@@ -77,7 +68,7 @@ test("narzędzia w strumieniu, wynik dla modelu, kolejna wiadomość i limit 5 k
     assert.match(stream, /wynik/);
     assert.match(stream, /36/);
     assert.equal((stream.match(/"type":"start-step"/g) ?? []).length, 5);
-    assert.match(response.headers.get("set-cookie"), /HttpOnly; SameSite=Strict/);
+    assert.doesNotMatch(response.headers.get("set-cookie") ?? "", /chat_owner|chat_notes/);
     calls = 0;
     const limitedChat = new Chat({ transport: new DefaultChatTransport({ api: "http://localhost/api/agent", fetch: async (url, options) => POST(new Request(url, options)) }) });
     await limitedChat.sendMessage({ text: "Licz dalej" });

@@ -1,8 +1,9 @@
+import { mockAuth } from "./auth-fixtures.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GET, POST, DELETE } from "../app/api/documents/route.ts";
 import { splitDocument } from "../lib/document-chunks.ts";
-import { issueSession } from "../app/travel-session.mjs";
+import { issueSession } from "./auth-fixtures.mjs";
 
 test("podział zachowuje akapity i granice zdań", () => {
   assert.deepEqual(splitDocument(" Jeden.\r\n\r\nDwa.\n \nTrzy. "),["Jeden.","Dwa.","Trzy."]);
@@ -13,7 +14,7 @@ test("podział zachowuje akapity i granice zdań", () => {
 });
 
 test("sesja, lista, potwierdzenie, jeden embedMany, etapy i atomowy zapis", async () => {
-  process.env.TRAVEL_SESSION_SECRET="test-session";
+
   process.env.SUPABASE_URL="https://database.example.test";
   process.env.SUPABASE_SECRET_KEY="test-secret";
   process.env.OPENROUTER_API_KEY="test-key";
@@ -21,7 +22,7 @@ test("sesja, lista, potwierdzenie, jeden embedMany, etapy i atomowy zapis", asyn
   const old={id:10,title:"Cennik",created_at:"2026-11-22T10:00:00+00:00",chunks:[{count:2}]};
   const original=globalThis.fetch;
   let calls=[], failModel=false, failSave=false, conflict=false, missing=false;
-  globalThis.fetch=async (input,options={})=>{
+  globalThis.fetch=mockAuth(async (input,options={})=>{
     const url=new URL(typeof input==="string"?input:input.url??String(input));
     const body=options.body?JSON.parse(options.body):null;
     calls.push({url,body,method:options.method});
@@ -40,8 +41,8 @@ test("sesja, lista, potwierdzenie, jeden embedMany, etapy i atomowy zapis", asyn
     }
     if(url.pathname.endsWith("/delete_knowledge_document")) return Response.json(true);
     throw new Error("Unexpected request");
-  };
-  const request=(method,body,session=true,stream=false)=>new Request("http://localhost/api/documents",{method,headers:{...(session?{cookie:`travel_session=${issueSession()}`} : {}),...(stream?{accept:"application/x-ndjson"}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  });
+  const request=(method,body,session=true,stream=false)=>new Request("http://localhost/api/documents",{method,headers:{...(session?{cookie:`sb-auth-test-auth-token=${issueSession()}`} : {}),...(stream?{accept:"application/x-ndjson"}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const input={title:"Cennik",text:"Pierwszy.\n\nDrugi.",expected:[{id:old.id,created_at:old.created_at}]};
   try {
     for(const [method,handler] of [["GET",GET],["POST",POST],["DELETE",DELETE]]) assert.equal((await handler(request(method,undefined,false))).status,401);

@@ -1,4 +1,4 @@
-import {test,expect} from "@playwright/test";
+import {test,expect} from "./fixtures.mjs";
 
 test("etykieta i dokładny fragment tylko wykorzystanego źródła",async({page})=>{
  await page.route("**/api/conversations**",route=>route.fulfill({json:{conversation:{id:"78b55ab0-dab5-4e4d-a784-890674f579ef",messages:[{id:"answer",role:"assistant",parts:[
