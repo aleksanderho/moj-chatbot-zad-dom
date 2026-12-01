@@ -13,6 +13,11 @@ export function getChatModel() {
   return provider()(model);
 }
 
+// The same provider search is used by chat and missions.
+export function webSearchTool(searchPrompt?: string) {
+  return provider().tools.webSearch({ maxResults: 3, engine: "native", ...(searchPrompt ? { searchPrompt } : {}) });
+}
+
 // Test 2026-11-22: openai/text-embedding-3-small zwrócił 1536 liczb dla „test”.
 // Wspólna konfiguracja embeddingów dokumentów i przyszłych zapytań RAG.
 export function getEmbeddingModel() {

@@ -1,6 +1,8 @@
 // Ładowane wyłącznie przez testowy serwer Playwright, nigdy przez aplikację.
 import { authResponse } from "../auth-fixtures.mjs";
 import { createUserDataService } from "./user-data.mjs";
+import { triageService } from "./email-triage-service.mjs";
+import { missionService } from "./mission-service.mjs";
 const privateData = createUserDataService();
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, options = {}) => {
@@ -10,6 +12,10 @@ globalThis.fetch = async (input, options = {}) => {
   if (privateResponse) return privateResponse;
   const url = new URL(typeof input === "string" ? input : input.url ?? String(input));
   if (url.hostname === "openrouter.ai") {
+    const mission = await missionService(url, options);
+    if (mission) return mission;
+    const triage = await triageService(url, options);
+    if (triage) return triage;
     const body = JSON.parse(options.body);
     if (url.pathname.endsWith("/embeddings")) return Response.json({ object: "list", model: body.model, data: [{ object: "embedding", index: 0, embedding: Array(1536).fill(0.1) }], usage: { prompt_tokens: 5, total_tokens: 5 } });
     const last = body.messages.at(-1);

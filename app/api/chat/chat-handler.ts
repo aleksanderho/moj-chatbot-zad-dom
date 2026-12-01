@@ -12,6 +12,7 @@ import { z } from "zod";
 import { systemPrompt } from "./instructions.mjs";
 import { imagePartSchema } from "./image-input.mjs";
 import { createImageTool } from "../agent/image-tool.mjs";
+import { webSearchTool } from "../../../lib/model.ts";
 
 
 function providerErrorMessage(error: unknown): string {
@@ -120,7 +121,7 @@ export async function handleChat(request: Request, body: unknown) {
     const tools = {
       ...createTools({ model, owner, signal: budget.signal, budget }),
       searchKnowledge: createSearchKnowledgeTool(request, budget),
-      webSearch: openrouter.tools.webSearch({ maxResults: 3, engine: "native" }),
+      webSearch: webSearchTool(),
       generujObraz: createImageTool({ apiKey, signal: budget.signal, budget }),
       zapiszProfil: createProfileTool(request, lastMessage.parts.filter(part => part.type === "text").map(part => part.text).join("\n"), budget),
     };
