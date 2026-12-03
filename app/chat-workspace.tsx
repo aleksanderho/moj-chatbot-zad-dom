@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolUIPart, getToolName, type FileUIPart } from "ai";
 import { markInterrupted, type AgentMessage } from "./chat-interruption";
@@ -58,7 +58,7 @@ function errorMessage(error: Error) {
   return "Nie udało się uzyskać odpowiedzi AI. Sprawdź połączenie i spróbuj ponownie.";
 }
 
-export function ChatPanel({ mode, active }: { mode: Mode; active: boolean }) {
+export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: boolean; modeTabs: ReactNode }) {
   const [message, setMessage] = useState("");
   const [conversationId, setConversationId] = useState("");
   const { messages, sendMessage, status, error, regenerate, stop, setMessages } = useChat<AgentMessage>({
@@ -213,8 +213,14 @@ export function ChatPanel({ mode, active }: { mode: Mode; active: boolean }) {
   }
 
   return (
+    <>
+    <div className="workspace-controls">
+      {modeTabs}
+      <button className="workspace-new" type="button" disabled={busy || stopping} onClick={newConversation}>
+        <span aria-hidden="true">+</span>Nowa rozmowa
+      </button>
+    </div>
     <section id={`panel-${mode}`} role="tabpanel" aria-labelledby={`tab-${mode}`} hidden={!active}>
-      <div className="media-actions chat-navigation"><button type="button" disabled={busy || stopping} onClick={newConversation}>Nowa rozmowa</button><a className="history-back" href="/history">Historia</a><a className="history-back" href="/profile">Profil</a><a className="history-back" href="/upload">Baza wiedzy</a><a className="history-back" href="/email-triage">Triage</a><a className="history-back" href="/misje">Misje</a></div>
       {loadingHistory && <p role="status">Wczytuję rozmowę…</p>}
       {historyError && <div className="error" role="alert">{historyError}</div>}
       <div className="conversation" role="log" aria-label={mode === "chat" ? "Rozmowa" : "Analiza JSON"} aria-live="polite" tabIndex={0}>
@@ -306,6 +312,7 @@ export function ChatPanel({ mode, active }: { mode: Mode; active: boolean }) {
         </div>
       </form>
     </section>
+    </>
   );
 }
 
@@ -401,7 +408,15 @@ export default function Home({ account, initialMode = "chat" }: { account: Accou
         </div>
       ) : (
         <>
-          <div className="tabs dashboard-tabs" role="tablist" aria-label="Tryb rozmowy">
+          <nav className="workspace-navigation" aria-label="Menu aplikacji">
+            <a href="/history">Historia</a>
+            <a href="/profile">Profil</a>
+            <a href="/upload">Baza wiedzy</a>
+            <a href="/email-triage">Triage</a>
+            <a href="/misje">Misje</a>
+            <a href="/briefings">Briefingi</a>
+          </nav>
+          <ChatPanel mode="chat" active={mode === "chat"} modeTabs={<div className="tabs dashboard-tabs" role="tablist" aria-label="Tryb rozmowy">
             {(["chat", "json", "travel"] as const).map((item, index, items) => (
               <button key={item} id={`tab-${item}`} type="button" role="tab" aria-selected={mode === item} aria-controls={`panel-${item}`} tabIndex={mode === item ? 0 : -1}
                 onClick={() => setMode(item)}
@@ -416,8 +431,7 @@ export default function Home({ account, initialMode = "chat" }: { account: Accou
                 {item === "chat" ? "Zwykły tekst" : item === "json" ? "Analiza JSON" : "Misja podróży"}
               </button>
             ))}
-          </div>
-          <ChatPanel mode="chat" active={mode === "chat"} />
+          </div>} />
           <AnalysisPanel active={mode === "json"} />
           <TravelPanel active={mode === "travel"} />
         </>

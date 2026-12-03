@@ -13,6 +13,13 @@ export function getChatModel() {
   return provider()(model);
 }
 
+export function getBriefingModel() {
+  if (!process.env.OPENROUTER_API_KEY?.trim()) throw new Error("Brak zmiennej OPENROUTER_API_KEY.");
+  const model = process.env.OPENROUTER_BRIEFING_MODEL?.trim() || process.env.OPENROUTER_MODEL?.trim();
+  if (!model) throw new Error("Brak zmiennej OPENROUTER_BRIEFING_MODEL lub zastępczej OPENROUTER_MODEL.");
+  return provider()(model);
+}
+
 // The same provider search is used by chat and missions.
 export function webSearchTool(searchPrompt?: string) {
   return provider().tools.webSearch({ maxResults: 3, engine: "native", ...(searchPrompt ? { searchPrompt } : {}) });

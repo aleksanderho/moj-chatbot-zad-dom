@@ -8,6 +8,8 @@
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
+    "briefing:test": "node scripts/briefing-test.mjs",
+    "briefing:prod": "node scripts/briefing-test.mjs --prod",
     "test:chat": "node --import ./tests/setup.mjs --test tests/tools-chat.test.mjs tests/search-knowledge.test.mjs tests/persistence.test.mjs",
     "test:auth": "node --import ./tests/setup.mjs --test tests/auth.test.mjs tests/travel.test.mjs tests/profile.test.mjs tests/profile-editor.test.mjs tests/documents.test.mjs"
   },

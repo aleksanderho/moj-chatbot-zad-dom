@@ -56,8 +56,6 @@
 .history-delete { max-width: 100%; }
 .history-delete button { background: white; border-color: var(--line); color: #8b3430; min-height: 44px; }
 .history-delete .error { max-width: 260px; }
-.chat-navigation { justify-content: space-between; }
-.chat-navigation button { min-height: 44px; }
 .history-item:focus-visible, .history-new:focus-visible, .history-back:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 @media (max-width: 500px) { .history-shell .app-header { align-items: flex-start; flex-direction: column; } .history-shell h1 { font-size: 22px; } }
 * { box-sizing: border-box; }
@@ -158,6 +156,24 @@ a { color: #66503e; text-underline-offset: 4px; }
 .dashboard-shell { width: min(1120px, 100%); }
 .dashboard-shell.travel-mode { height: auto; min-height: 100dvh; padding-bottom: 32px; }
 .dashboard-tabs { margin-right: 0; }
+.workspace-navigation { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.workspace-navigation a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 14px; border-radius: 9px; color: var(--muted); font-size: 14px; font-weight: 500; text-decoration: none; transition: color .18s, background .18s; }
+.workspace-navigation a:hover { color: var(--ink); background: #f7f6f4; }
+.workspace-navigation a:focus-visible { outline: 2px solid #948170; outline-offset: 2px; }
+.workspace-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; flex-shrink: 0; gap: 12px; padding: 18px 0 8px; }
+.workspace-controls .tabs { margin: 0; min-width: 0; }
+.workspace-controls .tabs button { min-height: 44px; padding: 8px 14px; font-size: 14px; white-space: nowrap; }
+.workspace-new { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 18px; background: var(--ink); color: white; }
+.workspace-new > span { font-size: 21px; font-weight: 400; line-height: 1; }
+.workspace-new:hover:not(:disabled) { background: #484039; }
+@media (max-width: 600px) {
+ .workspace-navigation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+ .workspace-navigation a { padding: 8px 6px; text-align: center; }
+ .workspace-controls { gap: 10px; padding-top: 14px; }
+ .workspace-controls .tabs { width: 100%; }
+ .workspace-controls .tabs button { flex: 1; min-width: 0; padding: 8px 6px; white-space: normal; line-height: 1.3; }
+ .workspace-new { width: 100%; }
+}
 .dashboard-shell > section:not(.trip-panel) { width: min(816px, 100%); align-self: center; }
 .trip-panel { padding-top: 24px; }
 .trip-intro { padding: 12px 0 28px; }
