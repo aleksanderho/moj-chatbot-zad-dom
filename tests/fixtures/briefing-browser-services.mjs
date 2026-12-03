@@ -14,6 +14,6 @@ globalThis.fetch = async (input, options = {}) => {
   }
   if (isSource
     || (url.hostname === "database.example.test" && url.pathname === "/rest/v1/briefings")) return briefings.fetch(input, options);
-  if (url.hostname === "openrouter.ai" && typeof options.body === "string" && options.body.includes("podsumowanie porannego briefingu")) return briefings.fetch(input, options);
+  if (url.hostname === "openrouter.ai" && typeof options.body === "string" && (options.body.includes("podsumowanie porannego briefingu") || options.body.includes("reakcję na zdarzenie"))) return briefings.fetch(input, options);
   return previous(input, options);
 };

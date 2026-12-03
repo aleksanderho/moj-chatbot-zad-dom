@@ -10,6 +10,10 @@
     "typecheck": "tsc --noEmit",
     "briefing:test": "node scripts/briefing-test.mjs",
     "briefing:prod": "node scripts/briefing-test.mjs --prod",
+    "webhook:test": "node scripts/webhook-test.mjs",
+    "webhook:test:bad-secret": "node scripts/webhook-test.mjs --bad-secret",
+    "webhook:test:bad-data": "node scripts/webhook-test.mjs --bad-data",
+    "webhook:test:repeat": "node scripts/webhook-test.mjs --repeat",
     "test:chat": "node --import ./tests/setup.mjs --test tests/tools-chat.test.mjs tests/search-knowledge.test.mjs tests/persistence.test.mjs",
     "test:auth": "node --import ./tests/setup.mjs --test tests/auth.test.mjs tests/travel.test.mjs tests/profile.test.mjs tests/profile-editor.test.mjs tests/documents.test.mjs"
   },
