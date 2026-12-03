@@ -1,5 +1,6 @@
 import { loadEnvFile } from "node:process";
 import { formatBriefingSources } from "../lib/briefing-content.ts";
+import { formatBriefingTime } from "../lib/briefing-time.ts";
 
 function productionUrl() {
   const value = process.env.APP_URL?.trim();
@@ -39,6 +40,9 @@ async function main() {
   if (typeof result?.briefing?.content !== "string") throw new Error("Odpowiedź serwera nie zawiera treści briefingu.");
   if (result.briefing.status) console.log(`Status briefingu: ${result.briefing.status}`);
   if (result.briefing.trigger_type) console.log(`Wyzwalacz: ${result.briefing.trigger_type}`);
+  if (result.summary?.time) console.log(`Godzina: ${result.summary.time}`);
+  else if (result.briefing.created_at) console.log(`Godzina: ${formatBriefingTime(result.briefing.created_at)}`);
+  if (result.alreadyExists) console.log(result.message);
   console.log(result.briefing.content);
   if (result.briefing.sources?.schemaVersion === 2) console.log(`\nDane źródłowe\n${formatBriefingSources(result.briefing.sources)}`);
   if (!response.ok || result.briefing.status === "błąd") process.exitCode = 1;

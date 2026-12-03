@@ -4,6 +4,7 @@ import { aktualnyCzas, BRIEFING_NEWS_TOPIC, fetchWeather, fetchExchangeRate, fet
 import { getBriefingModel } from "./model.ts";
 import { getSupabase } from "./supabase.ts";
 import { withinSignal } from "../app/api/chat/task-budget.mjs";
+import { briefingDay } from "./briefing-time.ts";
 
 export type BriefingTrigger = "ręcznie" | "cron" | "webhook";
 type SourceInfo = { provider: string; sourceUrl: string };
@@ -36,8 +37,7 @@ async function loadSource<T>(info: SourceInfo, message: string, load: () => Prom
   } catch { return failure(); }
 }
 
-async function collectSources(signal: AbortSignal) {
-  const now = new Date();
+async function collectSources(signal: AbortSignal, now: Date) {
   const { data: day, strefa: timezone } = aktualnyCzas(now);
   const [weather, eur, usd, news] = await Promise.all([
     loadSource({ provider: "Open-Meteo", sourceUrl: "https://open-meteo.com/" }, "Brak pogody na dziś dla Warszawy: Open-Meteo nie dostarczyło poprawnych danych.", () => fetchWeather({ miasto: "Warszawa", dzien: day, kraj: "PL" }, { signal }), data => data.dzien),
@@ -52,13 +52,24 @@ async function collectSources(signal: AbortSignal) {
 
 export type BriefingSources = Awaited<ReturnType<typeof collectSources>>;
 export type Briefing = { id: number; created_at: string; content: string; status: string; trigger_type: BriefingTrigger; sources: BriefingSources | null };
+export type BriefingResult = { briefing: Briefing; alreadyExists: boolean };
+const briefingColumns = "id, created_at, content, status, trigger_type, sources";
+
+async function existingCron(db: ReturnType<typeof briefingDatabase>, day: ReturnType<typeof briefingDay>, signal: AbortSignal) {
+  const { data, error } = await db.from("briefings").select(briefingColumns)
+    .eq("trigger_type", "cron").gte("created_at", day.startUtc).lt("created_at", day.endUtc)
+    .order("created_at", { ascending: false }).limit(1)
+    .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(5000)])).maybeSingle();
+  if (error) throw new BriefingError("Nie udało się sprawdzić, czy dzisiejszy briefing cron już istnieje. Nie uruchomiono kolejnego zapisu.", 502);
+  return data as Briefing | null;
+}
 
 function summaryFacts(sources: BriefingSources) {
   return {
     day: sources.day,
     weather: sources.weather.ok ? { city: sources.weather.data.miasto, date: sources.weather.dataDate, minC: sources.weather.data.minC, maxC: sources.weather.data.maxC, precipitationMm: sources.weather.data.opadMm } : null,
     rates: Object.fromEntries(Object.entries(sources.rates).map(([code, rate]) => [code, rate.ok ? { provider: rate.provider, date: rate.dataDate, currencyUnits: 1, pln: rate.data.kursPLN } : null])),
-    news: { topic: BRIEFING_NEWS_TOPIC, periodDays: 7, articleCount: sources.news.ok ? sources.news.data.articles.length : 0, articles: sources.news.ok ? sources.news.data.articles.map(({ title, source, publishedAt }) => ({ title, source, publishedDate: publishedAt.slice(0, 10) })) : [] },
+    news: { topic: BRIEFING_NEWS_TOPIC, periodDays: 7, articleCount: sources.news.ok ? sources.news.data.articles.length : 0, articles: sources.news.ok ? sources.news.data.articles.map(({ title, source, publishedAt }) => ({ title, source, publishedDate: aktualnyCzas(new Date(publishedAt)).data })) : [] },
     missing: sources.missing,
   };
 }
@@ -94,11 +105,18 @@ async function summarizeSources(sources: BriefingSources, signal: AbortSignal) {
 }
 
 /** Wywołuj po sprawdzeniu sesji człowieka albo sekretu automatu. */
-export async function createMorningBriefing(trigger: BriefingTrigger, requestSignal?: AbortSignal): Promise<Briefing> {
+export async function createMorningBriefing(trigger: BriefingTrigger, requestSignal?: AbortSignal): Promise<BriefingResult> {
   const db = briefingDatabase();
+  const now = new Date();
+  const day = briefingDay(now);
   const signal = AbortSignal.any([...(requestSignal ? [requestSignal] : []), AbortSignal.timeout(55000)]);
   try {
-    const sources = await collectSources(signal);
+    signal.throwIfAborted();
+    if (trigger === "cron") {
+      const existing = await existingCron(db, day, signal);
+      if (existing) return { briefing: existing, alreadyExists: true };
+    }
+    const sources = await collectSources(signal, now);
     signal.throwIfAborted();
     const hasData = sources.weather.ok || sources.rates.EUR.ok || sources.rates.USD.ok || (sources.news.ok && sources.news.data.articles.length > 0);
     const status = !hasData ? "błąd" : sources.missing.length ? "częściowy" : "ok";
@@ -106,11 +124,22 @@ export async function createMorningBriefing(trigger: BriefingTrigger, requestSig
     const content = hasData ? await summarizeSources(sources, signal)
       : `Nie udało się przygotować briefingu: żadne źródło nie dostarczyło danych.\n${sources.missing.join("\n")}`;
     signal.throwIfAborted();
-    const { data, error } = await db.from("briefings").insert({ content, status, trigger_type: trigger, sources })
-      .select("id, created_at, content, status, trigger_type, sources")
+    // GENERATED BY DEFAULT pozwala podać id. Ujemny klucz -RRRRMMDD rezerwuje
+    // jeden zapis crona na polski dzień, również między instancjami Vercel.
+    // Ręczne/webhook pozostają przy dodatniej sekwencji. Nie stosujemy upsert:
+    // równoległy zapis nie może nadpisać pierwszego wyniku.
+    const { data, error } = await db.from("briefings").insert({
+      ...(trigger === "cron" ? { id: -Number(day.day.replaceAll("-", "")) } : {}),
+      created_at: now.toISOString(), content, status, trigger_type: trigger, sources,
+    })
+      .select(briefingColumns)
       .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(5000)])).single();
+    if (trigger === "cron" && error?.code === "23505") {
+      const existing = await existingCron(db, day, signal);
+      if (existing) return { briefing: existing, alreadyExists: true };
+    }
     if (error || !data) throw new BriefingError("Nie udało się potwierdzić zapisu briefingu w bazie. Sprawdź listę briefingów przed ponowieniem.", 502);
-    return data as Briefing;
+    return { briefing: data as Briefing, alreadyExists: false };
   } catch (error) {
     if (error instanceof BriefingError) throw error;
     if (signal.aborted) throw new BriefingError("Przekroczono czas tworzenia briefingu lub przerwano żądanie. Spróbuj ponownie.", 504);

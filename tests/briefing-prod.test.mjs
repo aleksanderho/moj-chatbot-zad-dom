@@ -45,7 +45,7 @@ test("skrypt produkcyjny: APP_URL, autoryzacja, błędy i brak ujawniania sekret
         assert.ok(options.signal instanceof AbortSignal);
         if (scenario.networkError) throw Error('private-error');
         if (scenario.httpStatus === 401) return Response.json({error:'Brak dostępu.'}, {status:401});
-        return Response.json({briefing:{content:scenario.httpStatus === 502 ? 'Brak danych źródłowych.' : 'Testowa treść briefingu.', status:scenario.httpStatus === 502 ? 'błąd' : 'ok', trigger_type:'ręcznie'}}, {status:scenario.httpStatus ?? 200});
+        return Response.json({summary:{time:'03.12.2026, 06:00:00 UTC+01:00 (Europe/Warsaw)'}, briefing:{content:scenario.httpStatus === 502 ? 'Brak danych źródłowych.' : 'Testowa treść briefingu.', status:scenario.httpStatus === 502 ? 'błąd' : 'ok', trigger_type:'ręcznie'}}, {status:scenario.httpStatus ?? 200});
       };
       await import('./scripts/briefing-test.mjs');`;
     const result = spawnSync(process.execPath, ["--input-type=module", "-e", bootstrap], { encoding: "utf8", timeout: 5000 });
@@ -54,5 +54,6 @@ test("skrypt produkcyjny: APP_URL, autoryzacja, błędy i brak ujawniania sekret
     assert.equal(result.status, scenario.error ? 1 : 0, output);
     assert.doesNotMatch(output, /synthetic-cli-secret|never-print|private-error/);
     assert.match(output, scenario.error ?? /Status odpowiedzi: 200[\s\S]*Wyzwalacz: ręcznie[\s\S]*Testowa treść briefingu/);
+    if (!scenario.error) assert.match(output, /Godzina:.*06:00:00 UTC\+01:00 \(Europe\/Warsaw\)/);
   });
 });

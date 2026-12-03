@@ -4,6 +4,7 @@ import { POST } from "../app/api/webhook/morning/route.ts";
 import { createBriefingService } from "./fixtures/briefing-service.mjs";
 
 test("webhook: własny sekret przed usługami, wspólny briefing i właściwe oznaczenie zapisu", async t => {
+  t.mock.method(console, "info", () => {});
   const originalFetch = globalThis.fetch;
   const env = {
     WEBHOOK_SECRET: "test-webhook-secret", CRON_SECRET: "test-cron-secret",
@@ -45,7 +46,10 @@ test("webhook: własny sekret przed usługami, wspólny briefing i właściwe oz
         const response = await POST(request(undefined, "", JSON.stringify({ trigger_type: "cron", content: "Podsunięta treść" })));
         assert.equal(response.status, 200, await response.clone().text());
         assert.match(response.headers.get("cache-control"), /no-store/);
-        const { briefing } = await response.json();
+        const { briefing, summary } = await response.json();
+        assert.equal(summary.trigger_type, "webhook");
+        assert.equal(summary.status, "ok");
+        assert.match(summary.time, /Europe\/Warsaw/);
         assert.equal(briefing.trigger_type, "webhook");
         assert.equal(briefing.status, "ok");
         assert.equal(briefing.sources.news.data.articles.length, 3);

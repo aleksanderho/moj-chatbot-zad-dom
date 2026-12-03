@@ -1,4 +1,5 @@
 import { BriefingError, createMorningBriefing } from "../../../../lib/briefings.ts";
+import { briefingResponse, briefingErrorResponse } from "../../../../lib/briefing-response.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -12,12 +13,11 @@ export async function GET(request: Request) {
   if (request.headers.get("authorization") !== `Bearer ${secret}`) {
     return Response.json({ error: "Brak dostępu: nieprawidłowy nagłówek Authorization." }, { status: 401, headers });
   }
+  // Nagłówek opisuje wyzwalacz, ale nigdy nie zastępuje sprawdzenia sekretu.
+  const trigger = request.headers.has("x-vercel-cron-schedule") ? "cron" : "ręcznie";
   try {
-    // Nagłówek opisuje wyzwalacz, ale nigdy nie zastępuje sprawdzenia sekretu.
-    const trigger = request.headers.has("x-vercel-cron-schedule") ? "cron" : "ręcznie";
-    const briefing = await createMorningBriefing(trigger, request.signal);
-    return Response.json({ briefing, ...(briefing.status === "błąd" ? { error: briefing.content } : {}) }, { status: briefing.status === "błąd" ? 502 : 200, headers });
+    return briefingResponse(await createMorningBriefing(trigger, request.signal));
   } catch (error) {
-    return Response.json({ error: error instanceof BriefingError ? error.message : "Nie udało się przygotować briefingu. Sprawdź konfigurację serwera." }, { status: error instanceof BriefingError ? error.status : 500, headers });
+    return briefingErrorResponse(error instanceof BriefingError ? error.message : "Nie udało się przygotować briefingu. Sprawdź konfigurację serwera.", error instanceof BriefingError ? error.status : 500, trigger);
   }
 }

@@ -1,4 +1,5 @@
 import { BriefingError, createMorningBriefing } from "../../../../lib/briefings.ts";
+import { briefingResponse, briefingErrorResponse } from "../../../../lib/briefing-response.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -11,9 +12,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "Brak dostępu: nieprawidłowy nagłówek Authorization." }, { status: 401, headers });
   }
   try {
-    const briefing = await createMorningBriefing("webhook", request.signal);
-    return Response.json({ briefing, ...(briefing.status === "błąd" ? { error: briefing.content } : {}) }, { status: briefing.status === "błąd" ? 502 : 200, headers });
+    return briefingResponse(await createMorningBriefing("webhook", request.signal));
   } catch (error) {
-    return Response.json({ error: error instanceof BriefingError ? error.message : "Nie udało się przygotować briefingu. Sprawdź konfigurację serwera." }, { status: error instanceof BriefingError ? error.status : 500, headers });
+    return briefingErrorResponse(error instanceof BriefingError ? error.message : "Nie udało się przygotować briefingu. Sprawdź konfigurację serwera.", error instanceof BriefingError ? error.status : 500, "webhook");
   }
 }

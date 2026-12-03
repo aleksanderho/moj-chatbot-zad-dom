@@ -8,7 +8,8 @@ export function createBriefingService() {
   const rows = [];
   const calls = [];
   const modelCalls = [];
-  const state = { failSource: "", failSources: [], hangSource: "", emptyNews: false, modelFailure: false, databaseFailure: false, summary: null, finishReason: "stop" };
+  let nextId = 1;
+  const state = { failSource: "", failSources: [], hangSource: "", emptyNews: false, modelFailure: false, databaseFailure: false, summary: null, finishReason: "stop", beforeModel: null };
   const failed = source => state.failSource === source || state.failSources.includes(source);
   async function fetch(input, options = {}) {
     const url = new URL(typeof input === "string" ? input : input.url ?? String(input));
@@ -37,6 +38,7 @@ export function createBriefingService() {
     if (url.hostname === "openrouter.ai") {
       const body = JSON.parse(options.body);
       modelCalls.push(body);
+      await state.beforeModel?.();
       if (state.modelFailure) return Response.json({ error: { code: 400, message: "private-model-error" } }, { status: 400 });
       const facts = JSON.parse(body.messages.find(message => message.role === "user").content);
       const summary = state.summary ?? [
@@ -54,13 +56,25 @@ export function createBriefingService() {
     if (options.method === "POST") {
       const body = JSON.parse(options.body);
       assert.equal(Object.hasOwn(body, "user_id"), false);
-      const row = { ...body, id: rows.length + 1, created_at: new Date().toISOString() };
+      const id = body.id ?? nextId++;
+      if (rows.some(row => row.id === id)) return Response.json({ code: "23505", message: "duplicate primary key" }, { status: 409 });
+      const row = { ...body, id, created_at: body.created_at ?? new Date().toISOString() };
       rows.push(row);
       return Response.json(row, { status: 201 });
     }
+    if (url.searchParams.has("trigger_type")) {
+      assert.equal(url.searchParams.get("trigger_type"), "eq.cron");
+      assert.equal(url.searchParams.get("limit"), "1");
+      const filters = url.searchParams.getAll("created_at");
+      assert.equal(filters.length, 2);
+      const start = Date.parse(filters.find(value => value.startsWith("gte.")).slice(4));
+      const end = Date.parse(filters.find(value => value.startsWith("lt.")).slice(3));
+      return Response.json(rows.filter(row => row.trigger_type === "cron" && Date.parse(row.created_at) >= start && Date.parse(row.created_at) < end)
+        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 1));
+    }
     assert.equal(url.searchParams.get("order"), "created_at.desc,id.desc");
     assert.equal(url.searchParams.get("limit"), "30");
-    return Response.json(rows.toReversed().slice(0, 30));
+    return Response.json([...rows].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id).slice(0, 30));
   }
   return { fetch, rows, calls, modelCalls, state };
 }

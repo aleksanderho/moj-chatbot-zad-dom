@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { requirePageSession } from "../../lib/supabase/server";
 import { BriefingError, listBriefings, type Briefing } from "../../lib/briefings";
 import { formatBriefingSources } from "../../lib/briefing-content";
+import { formatBriefingTime } from "../../lib/briefing-time";
 import { accountDisplay } from "../../lib/account-display";
 import AccountMenu from "../account-menu";
 import SessionBoundary from "../session-boundary";
@@ -33,7 +34,7 @@ export default async function BriefingsPage() {
     {error ? <p className="error" role="alert">{error}</p> : briefings.length === 0 ? <p className="history-empty">Nie ma jeszcze zapisanych briefingów. Pierwszy pojawi się po uruchomieniu automatyzacji.</p>
       : <ol className={styles.list} aria-label="Zapisane briefingi">
         {briefings.map(briefing => <li key={briefing.id}><article className={styles.entry}>
-          <h2><time dateTime={briefing.created_at}>{new Date(briefing.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", dateStyle: "long", timeStyle: "short" })}</time></h2>
+          <h2><time dateTime={briefing.created_at}>{formatBriefingTime(briefing.created_at)}</time></h2>
           <p className={styles.meta}>Status: {briefing.status} · Uruchomienie: {briefing.trigger_type}</p>
           {briefing.sources?.schemaVersion === 2 ? <>
             <section className={styles.section} aria-label={briefing.status === "błąd" ? "Przyczyna błędu" : "Podsumowanie modelu"}>

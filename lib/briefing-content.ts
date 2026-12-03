@@ -1,10 +1,9 @@
 import type { BriefingSources } from "./briefings.ts";
-
-const localTime = (value: string) => new Date(value).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", dateStyle: "medium", timeStyle: "medium" });
+import { formatBriefingTime as localTime } from "./briefing-time.ts";
 
 /** Wyłącznie dane zapisane przy pobieraniu. Podsumowanie modelu jest w osobnym polu content. */
 export function formatBriefingSources(sources: BriefingSources) {
-  const lines = [`Dzień briefingu: ${sources.day}. Godziny w strefie Europe/Warsaw.`, "", "Pogoda"];
+  const lines = [`Dzień briefingu: ${sources.day}.`, `Początek briefingu: ${localTime(sources.startedAt)}.`, "", "Pogoda"];
   const metadata = (source: BriefingSources["weather"] | BriefingSources["rates"]["EUR"] | BriefingSources["news"]) => {
     lines.push(`Źródło: ${source.provider} (${source.sourceUrl}).`);
     lines.push(source.ok ? `Pobrano: ${localTime(source.fetchedAt)}.` : `Próba pobrania zakończona: ${localTime(source.checkedAt)}. Nie pobrano danych.`);

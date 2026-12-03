@@ -42,13 +42,14 @@ test("RSS: trzy najnowsze wpisy z 7 dni, encje, CDATA, dokładne linki i odrzuce
 });
 
 test("briefing: uwierzytelnianie, źródła, model i zapis dopiero po poprawnym wyniku", async t => {
+  t.mock.method(console, "info", () => {});
   const originalFetch = globalThis.fetch;
   const env = { CRON_SECRET: "test-cron-secret", SUPABASE_URL: "https://database.example.test", SUPABASE_SECRET_KEY: "test-secret", OPENROUTER_API_KEY: "test-key", OPENROUTER_MODEL: "test/chat", OPENROUTER_BRIEFING_MODEL: "test/briefing" };
   const originalEnv = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
   Object.assign(process.env, env);
   const service = createBriefingService();
   globalThis.fetch = service.fetch;
-  const request = (authorization = "Bearer test-cron-secret", query = "", schedule = "0 5 * * *") => new Request(`http://localhost/api/cron/morning${query}`, {
+  const request = (authorization = "Bearer test-cron-secret", query = "", schedule = null) => new Request(`http://localhost/api/cron/morning${query}`, {
     headers: { ...(authorization ? { authorization } : {}), ...(schedule === null ? {} : { "x-vercel-cron-schedule": schedule }) },
   });
   try {
@@ -59,7 +60,7 @@ test("briefing: uwierzytelnianie, źródła, model i zapis dopiero po poprawnym 
       assert.match((await response.json()).error, /CRON_SECRET/);
       process.env.CRON_SECRET = env.CRON_SECRET;
       for (const header of ["", "Bearer wrong", "bearer test-cron-secret", "test-cron-secret"]) {
-        response = await GET(request(header, "?secret=test-cron-secret"));
+        response = await GET(request(header, "?secret=test-cron-secret", "0 5 * * *"));
         assert.equal(response.status, 401);
         assert.equal(response.headers.get("location"), null);
         assert.match(response.headers.get("cache-control"), /no-store/);
@@ -93,7 +94,7 @@ test("briefing: uwierzytelnianie, źródła, model i zapis dopiero po poprawnym 
         assert.match(response.headers.get("cache-control"), /no-store/);
         const { briefing } = await response.json();
         assert.equal(briefing.status, "ok");
-        assert.equal(briefing.trigger_type, "cron");
+        assert.equal(briefing.trigger_type, "ręcznie");
         assert.equal(briefing.sources.news.data.articles.length, 3);
         assert.equal(briefing.content, briefingSummary);
         assert.equal(briefing.sources.schemaVersion, 2);
@@ -192,7 +193,7 @@ test("briefing: uwierzytelnianie, źródła, model i zapis dopiero po poprawnym 
       assert.equal(response.status, 502);
       const { briefing, error } = await response.json();
       assert.equal(briefing.status, "błąd");
-      assert.equal(briefing.trigger_type, "cron");
+      assert.equal(briefing.trigger_type, "ręcznie");
       assert.match(error, /żadne źródło nie dostarczyło danych/);
       for (const message of [/Brak pogody/, /Brak kursu EUR/, /Brak kursu USD/, /Brak prasówki/]) assert.match(briefing.content, message);
       assert.equal(service.rows.length, count + 1);
@@ -201,7 +202,7 @@ test("briefing: uwierzytelnianie, źródła, model i zapis dopiero po poprawnym 
       assert.doesNotMatch(JSON.stringify(briefing), /private-source-error/);
       service.state.failSources = ["weather", "EUR", "USD"];
       service.state.emptyNews = true;
-      const empty = await createMorningBriefing("cron");
+      const { briefing: empty } = await createMorningBriefing("ręcznie");
       assert.equal(empty.status, "błąd");
       assert.match(empty.content, /Brak wiadomości/);
       assert.equal(service.modelCalls.length, models);
@@ -214,7 +215,7 @@ test("briefing: uwierzytelnianie, źródła, model i zapis dopiero po poprawnym 
       for (const available of all) {
         service.state.failSources = all.filter(source => source !== available);
         const models = service.modelCalls.length;
-        const briefing = await createMorningBriefing("cron");
+        const { briefing } = await createMorningBriefing("ręcznie");
         assert.equal(briefing.status, "częściowy");
         assert.equal(briefing.sources.missing.length, 3);
         assert.equal(service.modelCalls.length, models + 1);
@@ -226,7 +227,7 @@ test("briefing: uwierzytelnianie, źródła, model i zapis dopiero po poprawnym 
       // Fetch nie respektuje sygnału — limit źródła musi przerwać również taką operację.
       const keepAlive = setInterval(() => {}, 1000);
       try {
-        const briefing = await createMorningBriefing("cron");
+        const { briefing } = await createMorningBriefing("ręcznie");
         assert.equal(briefing.status, "częściowy");
         assert.equal(briefing.sources.news.ok, false);
         assert.equal(briefing.sources.weather.ok, true);

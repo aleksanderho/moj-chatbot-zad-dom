@@ -22,6 +22,9 @@ test("briefingi: cron bez ciasteczek, logowanie strony, wspólne wyniki, odświe
     expect(briefing.trigger_type).toBe(i === 1 ? "cron" : "ręcznie");
     expect(briefing.sources.news.data.articles).toHaveLength(3);
   }
+  const repeated = await context.request.get("/api/cron/morning", { headers: { authorization: "Bearer browser-cron-test", "x-vercel-cron-schedule": "0 5 * * *" } });
+  expect(repeated.status()).toBe(200);
+  expect((await repeated.json()).alreadyExists).toBe(true);
   await signInContext(context);
   await page.goto("/briefings");
   await expect(page.getByRole("heading", { name: "Poranny briefing", exact: true })).toBeVisible();
@@ -29,6 +32,8 @@ test("briefingi: cron bez ciasteczek, logowanie strony, wspólne wyniki, odświe
   await expect(page.locator("article").first()).toContainText("Status: ok · Uruchomienie: cron");
   await expect(page.locator("article").nth(1)).toContainText("Uruchomienie: ręcznie");
   const first = page.locator("article").first();
+  await expect(first.getByRole("heading", { level: 2 })).toContainText("Europe/Warsaw");
+  await expect(first.getByRole("region", { name: "Dane źródłowe", exact: true })).toContainText("Początek briefingu:");
   await expect(first.getByRole("region", { name: "Podsumowanie modelu", exact: true })).not.toContainText("Pobrano:");
   await expect(first.getByRole("region", { name: "Dane źródłowe", exact: true })).toContainText("data publikacji: 2026-11-27");
   await expect(first.getByRole("region", { name: "Dane źródłowe", exact: true })).toContainText("Pobrano:");
