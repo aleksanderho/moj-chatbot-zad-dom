@@ -1,8 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { testSession, testUser, cookieName, issueSession } from "../auth-fixtures.mjs";
 
-test("wszystkie strony wymagają logowania, a API zwraca 401 zamiast przekierowania", async ({ page, request }) => {
-  for (const path of ["/", "/dashboard", "/history", "/profile", "/upload", "/nieistniejaca"]) {
+test("strona powitalna jest publiczna, pozostałe strony wymagają logowania, a API zwraca 401", async ({ page, request }) => {
+  expect((await request.get("/", { maxRedirects: 0 })).status()).toBe(200);
+  for (const path of ["/misje", "/dashboard", "/admin/security", "/history", "/profile", "/upload", "/nieistniejaca"]) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status()).toBe(307);
     const login = new URL(response.headers().location, response.url());

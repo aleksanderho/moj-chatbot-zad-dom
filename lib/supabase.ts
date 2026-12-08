@@ -3,9 +3,9 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 let client: SupabaseClient | undefined;
 
-// Tylko serwer: baza wiedzy oraz wspólna tabela briefings.
+// Tylko serwer: wspólna tabela briefings oraz licznik api_usage.
 // Najpierw sprawdź sesję człowieka albo sekret automatu z Authorization.
-// Rozmowy, wiadomości i profile nadal korzystają z klienta zalogowanej osoby.
+// Baza wiedzy, rozmowy, wiadomości i profile korzystają z klienta zalogowanej osoby.
 export function getSupabase(): SupabaseClient {
   if (client) return client;
 

@@ -1,6 +1,7 @@
 import "server-only";
 import type { User, SupabaseClient } from "@supabase/supabase-js";
 import { createRequestClient } from "./supabase/request.ts";
+import { withUsageContext } from "./usage-context.ts";
 
 async function verifyRequest(request: Request) {
   const { supabase, finish } = createRequestClient(request);
@@ -26,6 +27,6 @@ export function withUser(handler: (request: Request, user: User, supabase: Supab
   return async (request: Request) => {
     const { user, supabase, finish } = await authenticateRequest(request);
     if (!user || !supabase) return finish(Response.json({ error: "Sesja wygasła. Zaloguj się ponownie." }, { status: 401 }));
-    return finish(await handler(request, user, supabase));
+    return finish(await withUsageContext(request, () => handler(request, user, supabase)));
   };
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { authResponse } from "../auth-fixtures.mjs";
 
 export function createUserDataService({ beforeWrite } = {}) {
-  const tables = { conversations: [], messages: [], user_profiles: [] };
+  const tables = { conversations: [], messages: [], user_profiles: [], notes: [] };
   const requests = [];
   async function fetch(input, options = {}) {
     const url = new URL(typeof input === "string" ? input : input.url ?? String(input));
@@ -44,7 +44,7 @@ export function createUserDataService({ beforeWrite } = {}) {
       }
       for (const row of values) {
         if (records.some(record => table === "user_profiles" ? record.user_id === user.id : record.id === row.id)) continue;
-        records.push({ id: table === "user_profiles" ? records.length + 1 : row.id, name: null, preferences: {}, ...row,
+        records.push({ id: table === "user_profiles" || table === "notes" ? records.length + 1 : row.id, name: null, preferences: {}, ...row,
           user_id: user.id, created_at: new Date(Date.now() + records.length).toISOString(), position: records.length + 1 });
       }
       return new Response(null, { status: 201 });

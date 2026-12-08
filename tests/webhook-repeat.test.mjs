@@ -130,7 +130,7 @@ test("powtórzenia webhooka: jedno wywołanie modelu i jeden wpis", async t => {
 test("PostgreSQL: rezerwacja event_id na istniejącym schemacie, osobne klucze i niezmieniona sekwencja", async () => {
   const db = new PGlite();
   try {
-    await db.exec("create role service_role;");
+    await db.exec("create role service_role; create role authenticated; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql as $$ select null::uuid $$;");
     await db.exec(await readFile(new URL("../baza.sql", import.meta.url), "utf8"));
     const id = webhookBriefingId(event.event_id);
     assert.ok(Number.isSafeInteger(id) && id <= -1_000_000_000);

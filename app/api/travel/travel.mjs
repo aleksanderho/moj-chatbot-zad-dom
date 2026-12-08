@@ -1,4 +1,5 @@
-import { generateText } from "ai";
+import { generateText } from "../../../lib/model-usage.ts";
+import { UsageLimitError } from "../../../lib/rate-limit.ts";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { createTools, resolveCity } from "../chat/tools.mjs";
 import currencies from "../../country-currencies.json" with { type: "json" };
@@ -20,7 +21,7 @@ const card = (id, title, sourceName, sourceUrl, result, value, details = []) => 
 export async function travelReport({ miasto, dzien }, { signal, fetcher = fetch, summarize = summarizeTravel } = {}) {
   const location = await resolveCity(miasto, { signal, fetcher });
   if (!location?.country_code) return { error: "Nie znaleziono miasta. Podaj nazwę z krajem, np. Paryż, Francja." };
-  const tools = createTools({ model: "", owner: "travel", signal, fetcher });
+  const tools = createTools({ model: "", signal, fetcher });
   const codes = currencyCodes(location.country_code);
   const year = Number(dzien.slice(0, 4));
   const failed = message => ({ ok: false, message, fetchedAt: new Date().toISOString() });
@@ -61,7 +62,7 @@ export async function travelReport({ miasto, dzien }, { signal, fetcher = fetch,
       const sentences = [...new Intl.Segmenter("pl", { granularity: "sentence" }).segment(text)].map(x => x.segment.trim()).filter(sentence => /[.!?][”"]?$/.test(sentence));
       if (sentences.length >= 2) { summary = sentences.slice(0, missingNotice ? 2 : 3).join(" "); summaryByAI = true; }
     }
-  } catch { /* Cards remain useful even if the model is unavailable. */ }
+  } catch (error) { if (error instanceof UsageLimitError) throw error; /* Keep cards on provider failures. */ }
   summary = [missingNotice, summary].filter(Boolean).join(" ");
   return { location: { name: location.name, country: location.country, countryCode: location.country_code }, dzien, cards, summary, summaryByAI, missingSources };
 }

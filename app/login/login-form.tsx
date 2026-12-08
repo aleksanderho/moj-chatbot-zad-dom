@@ -5,8 +5,8 @@ import { createClient } from "../../lib/supabase/client";
 import { authErrorMessage } from "../../lib/auth-errors";
 import { safeReturnTo } from "../../lib/auth-navigation";
 
-export default function LoginForm({ initialError, returnTo }: { initialError: string; returnTo: string }) {
-  const [mode, setMode] = useState<"login" | "signup">("login");
+export default function LoginForm({ initialError, returnTo, initialMode = "login" }: { initialError: string; returnTo: string; initialMode?: "login" | "signup" }) {
+  const [mode, setMode] = useState<"login" | "signup">(initialMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initialError);
   const [googleBusy, setGoogleBusy] = useState(false);

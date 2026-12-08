@@ -4,6 +4,7 @@ import { authCookie, mockAuth } from "./auth-fixtures.mjs";
 import { POST } from "../app/api/misje/route.ts";
 import { missionOptions } from "../lib/missions.ts";
 import { comparisonContent, missionProviderResponse } from "./fixtures/mission-service.mjs";
+import { createUsageService } from "./fixtures/api-usage.mjs";
 
 const companies = ["Alfa", "Beta", "Gamma"];
 const input = { firma1: companies[0], firma2: companies[1], firma3: companies[2], kryteria: "cena, integracje" };
@@ -22,7 +23,10 @@ test("porównanie firm: wspólne kryteria, oddzielne wyszukiwanie i dane sprawdz
   let calls = [];
   let searchReply;
   let formatReply;
+  const usage = createUsageService();
   function reset() {
+    usage.rows.length = 0;
+    usage.events.length = 0;
     calls = [];
     searchReply = async prompt => {
       await new Promise(resolve => setTimeout(resolve, [20, 1, 8][companies.indexOf(prompt.firma)]));
@@ -36,7 +40,7 @@ test("porównanie firm: wspólne kryteria, oddzielne wyszukiwanie i dane sprawdz
     calls.push(body);
     const prompt = JSON.parse(body.messages.at(-1).content);
     return body.response_format ? formatReply(prompt, options) : searchReply(prompt, options);
-  });
+  }, usage);
   try {
     await t.test("formularz z rejestru, 401 bez sesji i odrzucenie błędnego wejścia przed modelem", async () => {
       reset();

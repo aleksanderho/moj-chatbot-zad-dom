@@ -1,6 +1,8 @@
 import "server-only";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { APICallError, generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output } from "ai";
+import { APICallError, NoObjectGeneratedError, NoOutputGeneratedError, Output } from "ai";
+import { generateText } from "../../../lib/model-usage.ts";
+import { UsageLimitError } from "../../../lib/rate-limit.ts";
 import { z } from "zod";
 import { checkModelSupport } from "../analyze/analysis.mjs";
 import { emailTriageSchema, validatedEmailTriageSchema, type TriageCard } from "../../email-triage/schema.ts";
@@ -34,6 +36,7 @@ export const triageSystem = [
 class InvalidTriage extends Error {}
 
 function failureMessage(error: unknown, signal: AbortSignal) {
+  if (error instanceof UsageLimitError) return error.message;
   if (signal.aborted) return "Przekroczono czas analizy tego maila lub przerwano zadanie. Spróbuj ponownie z tym mailem.";
   if (error instanceof InvalidTriage || NoObjectGeneratedError.isInstance(error) || NoOutputGeneratedError.isInstance(error)) {
     return "Model nie zwrócił kompletnego wyniku w wymaganym formacie. Szkic został odrzucony. Spróbuj ponownie z tym mailem.";
@@ -66,6 +69,7 @@ export async function triageEmails(emails: string[], options: { apiKey: string; 
       // Retrieve for every email: indirect questions about terms must not depend
       // on a keyword heuristic. Each draft gets only its own search results.
       const knowledge = await searchKnowledge(request, email, budget, `email-${index}`);
+      if (knowledge.status) return { index, ok: false, error: knowledge.message! };
       emailSignal.throwIfAborted();
       const generated = await generateText({
         model: openrouter(model, { structuredOutputs: { strict: true }, provider: { require_parameters: true, allow_fallbacks: false } }),

@@ -1,7 +1,8 @@
 import "server-only";
 import type { User } from "@supabase/supabase-js";
+import { isAdmin } from "./admin.ts";
 
-export type AccountDisplay = { email: string; name: string | null; avatarUrl: string | null };
+export type AccountDisplay = { email: string; name: string | null; avatarUrl: string | null; isAdmin: boolean };
 
 // Call only with the user returned by the server's auth.getUser().
 // full_name and avatar_url were verified in a real Google identity on 2026-11-29.
@@ -17,5 +18,5 @@ export function accountDisplay(user: User): AccountDisplay {
         (url.hostname === "googleusercontent.com" || url.hostname.endsWith(".googleusercontent.com"))) avatarUrl = url.toString();
     } catch { /* A missing or invalid avatar must not prevent login. */ }
   }
-  return { email: user.email ?? "", name, avatarUrl };
+  return { email: user.email ?? "", name, avatarUrl, isAdmin: isAdmin(user) };
 }

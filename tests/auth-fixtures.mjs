@@ -1,8 +1,12 @@
 // Test-only Supabase Auth service. Production imports none of these helpers.
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { createUsageService } from "./fixtures/api-usage.mjs";
 
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://auth-test.example.test";
 process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test_only";
+process.env.SUPABASE_URL = "https://database.example.test";
+process.env.SUPABASE_SECRET_KEY = "test-secret";
+process.env.ADMIN_EMAILS = "ola@example.test, jan@example.test";
 export const cookieName = "sb-auth-test-auth-token";
 export const testUser = { id: "11111111-1111-4111-8111-111111111111", email: "ola@example.test", aud: "authenticated", role: "authenticated", is_anonymous: false, identities: [{ id: "email", provider: "email" }] };
 export const otherUser = { ...testUser, id: "22222222-2222-4222-8222-222222222222", email: "jan@example.test" };
@@ -48,6 +52,6 @@ export function authResponse(input, options = {}) {
   const verified = JSON.parse(Buffer.from(claims, "base64url"));
   return Response.json({ ...(verified.sub === googleUser.id ? googleUser : testUser), id: verified.sub, email: verified.email });
 }
-export function mockAuth(fetcher) {
-  return async (input, options) => authResponse(input, options) ?? fetcher(input, options);
+export function mockAuth(fetcher, usage = createUsageService()) {
+  return async (input, options) => authResponse(input, options) ?? usage.fetch(input, options) ?? fetcher(input, options);
 }

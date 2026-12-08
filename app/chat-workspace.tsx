@@ -12,6 +12,7 @@ import { usedToolLabels } from "./tool-labels";
 import AccountMenu from "./account-menu";
 import type { AccountDisplay } from "../lib/account-display";
 import { loginAfterSessionExpired } from "../lib/private-screen";
+import { WELCOME_QUESTION } from "../lib/welcome-example";
 
 const transport = new DefaultChatTransport<AgentMessage>({
   api: "/api/agent",
@@ -21,7 +22,7 @@ const transport = new DefaultChatTransport<AgentMessage>({
     if (!response.ok) {
       const text = await response.text();
       let message = text;
-      try { message = JSON.parse(text)?.error?.message || text; } catch { /* Plain-text errors are also supported. */ }
+      try { const error = JSON.parse(text)?.error; message = typeof error === "string" ? error : error?.message || text; } catch { /* Plain-text errors are also supported. */ }
       throw new Error(message);
     }
     return response;
@@ -49,13 +50,7 @@ async function checkSession(signal?: AbortSignal) {
 }
 
 function errorMessage(error: Error) {
-  if (error.message === "Nie znaleziono rozmowy.") return error.message;
-  if (error.message.startsWith("Nie udało się odczytać lub zapisać rozmowy.")) return error.message;
-  if (/^OpenRouter \((400|401|402|403|404|408\/504|429|502\/503)\):/.test(error.message)) return error.message;
-  if (error.message.startsWith("Brak konfiguracji.")) return "Brak konfiguracji. Uzupełnij OPENROUTER_API_KEY i OPENROUTER_MODEL w pliku .env.local.";
-  if (error.message === "Nieprawidłowa historia rozmowy." || error.message === "Wpisz wiadomość przed wysłaniem.") return error.message;
-  if (error.message.startsWith("Sesja wygasła.")) return error.message;
-  return "Nie udało się uzyskać odpowiedzi AI. Sprawdź połączenie i spróbuj ponownie.";
+  return error.message || "Nie udało się uzyskać odpowiedzi AI. Sprawdź połączenie i spróbuj ponownie.";
 }
 
 export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: boolean; modeTabs: ReactNode }) {
@@ -224,7 +219,7 @@ export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: bool
       {loadingHistory && <p role="status">Wczytuję rozmowę…</p>}
       {historyError && <div className="error" role="alert">{historyError}</div>}
       <div className="conversation" role="log" aria-label={mode === "chat" ? "Rozmowa" : "Analiza JSON"} aria-live="polite" tabIndex={0}>
-        {messages.length === 0 && !loadingHistory && !historyError && <div className="welcome"><span className="welcome-mark" aria-hidden="true">i.</span><p className="eyebrow">Twój asystent i-sofa</p><h2>{profileName ? `Cześć, ${profileName}!` : "Cześć!"}</h2><p>{profileName ? "W czym mogę Ci dzisiaj pomóc?" : "Jak mam się do Ciebie zwracać?"}</p></div>}
+        {messages.length === 0 && !loadingHistory && !historyError && <div className="welcome"><span className="welcome-mark" aria-hidden="true">i.</span><p className="eyebrow">Twój doradca i-sofa</p><h2>{profileName ? `Cześć, ${profileName}!` : "Cześć!"}</h2><p>Pomogę Ci wybrać sofę, narożnik, fotel i tkaninę do Twojego wnętrza.</p>{!profileName && <p>Jak mam się do Ciebie zwracać?</p>}<button className="welcome-example" type="button" disabled={busy || stopping} onClick={() => { void submitChat(WELCOME_QUESTION); }}>{WELCOME_QUESTION}</button></div>}
         {messages.map((item) => {
           const sources = item.parts.filter(part => part.type === "source-url" && /^https?:\/\//i.test(part.url));
           const usedTools = usedToolLabels(item.parts);
@@ -232,7 +227,7 @@ export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: bool
           if (knowledge.length && !usedTools.some(tool => tool.name === "searchKnowledge")) usedTools.push({ id: "saved-knowledge", name: "searchKnowledge" });
           return (
           <div className={`message ${item.role}`} key={item.id}>
-            <strong>{item.role === "user" ? "Ty" : "i-sofa"}</strong>
+            <strong>{item.role === "user" ? "Ty" : "Doradca i-sofa"}</strong>
             {item.role === "assistant" && usedTools.length > 0 && <ol className="agent-steps" aria-label="Użyte narzędzia w kolejności">
               {usedTools.map(({ id, name }, index) => <li key={id}><span>{index + 1}. {name === "searchKnowledge" ? "📚 baza wiedzy" : name === "webSearch" ? "🔎 wyszukiwanie" : name === "aktualnyCzas" ? "🕒 aktualnyCzas" : name === "generujObraz" ? "🎨 generujObraz" : name}</span>{index < usedTools.length - 1 && <span className="step-arrow" aria-hidden="true">→</span>}</li>)}
             </ol>}
@@ -302,7 +297,7 @@ export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: bool
         </div>
         <label className="sr-only" htmlFor={`message-${mode}`}>Wiadomość klienta</label>
         <div className="input-row">
-          <input id={`message-${mode}`} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Napisz wiadomość…" autoComplete="off" disabled={busy} />
+          <input id={`message-${mode}`} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Zapytaj o sofę, narożnik lub tkaninę…" autoComplete="off" disabled={busy} />
           {loadingHistory || historyError ? <button type="submit" disabled>Wyślij</button> : busy || stopping
             ? <button type="button" disabled={stopping} onClick={() => { void handleStop(); }}>{stopping ? "Zatrzymuję…" : "Stop"}</button>
             : <button type="submit" disabled={!message.trim() && !photo}>Wyślij</button>}
@@ -342,7 +337,7 @@ export function AnalysisPanel({ active }: { active: boolean }) {
       });
       const body = await response.json();
       if (!response.ok) {
-        throw new Error(typeof body?.error?.message === "string" ? body.error.message : "Analiza nie powiodła się. Spróbuj ponownie.");
+        throw new Error(typeof body?.error === "string" ? body.error : typeof body?.error?.message === "string" ? body.error.message : "Analiza nie powiodła się. Spróbuj ponownie.");
       }
       const parsed = analysisSchema.safeParse(body?.result);
       if (!parsed.success) throw new Error("Serwer nie zwrócił kompletnego wyniku analizy. Wynik został odrzucony.");
@@ -400,7 +395,7 @@ export default function Home({ account, initialMode = "chat" }: { account: Accou
   const [closed, setClosed] = useState(false);
   return (
     <main className={mode === "travel" && !closed ? "dashboard-shell travel-mode" : undefined}>
-      <header className="app-header"><div className="brand"><span className="brand-mark" aria-hidden="true">i.</span><div><h1>i-sofa</h1><p>Pomoc w wyborze. Przestrzeń na rozmowę.</p></div></div><div className="header-actions"><AccountMenu account={account} />{!closed && <button className="workspace-exit" type="button" aria-label="Wyjdź i zakończ bieżące rozmowy" onClick={() => setClosed(true)}>Wyjdź</button>}</div></header>
+      <header className="app-header"><div className="brand"><span className="brand-mark" aria-hidden="true">i.</span><div><h1>i-sofa</h1><p>Twój doradca od mebli tapicerowanych.</p></div></div><div className="header-actions"><AccountMenu account={account} />{!closed && <button className="workspace-exit" type="button" aria-label="Wyjdź i zakończ bieżące rozmowy" onClick={() => setClosed(true)}>Wyjdź</button>}</div></header>
       {closed ? (
         <div className="closed">
           <p>Rozmowa została zakończona.</p>
@@ -409,9 +404,11 @@ export default function Home({ account, initialMode = "chat" }: { account: Accou
       ) : (
         <>
           <nav className="workspace-navigation" aria-label="Menu aplikacji">
+            <a href="/meble">Meble i-sofa</a>
             <a href="/history">Historia</a>
             <a href="/profile">Profil</a>
-            <a href="/upload">Baza wiedzy</a>
+            {account.isAdmin && <a href="/upload">Baza wiedzy</a>}
+            {account.isAdmin && <a href="/admin/security">Bezpieczeństwo</a>}
             <a href="/email-triage">Triage</a>
             <a href="/misje">Misje</a>
             <a href="/briefings">Briefingi</a>

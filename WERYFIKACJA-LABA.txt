@@ -1,0 +1,74 @@
+GATE: ERROR — skrypt stylistyczny nie zwrócił raportu; przerwany po kilku minutach bez postępu. To nie jest wynik PASS. Zastępczą kontrolę wizualną i funkcjonalną przeprowadzono w prawdziwym Edge przez istniejący Playwright.
+
+LABA SUPER AGENT — STRONA POWITALNA
+8 grudnia 2026 r.
+
+ZAKRES
+Siedem sekcji: duży nagłówek i animowana rozmowa; problem i rezultat; raporty, porównania i obrazy; trzy kroki; trzy sytuacje odbiorcy; cztery pytania i odpowiedzi; końcowy przycisk i stopka.
+Tytuł, opis oraz metadane Open Graph. Jeden h1. Link pomijający nawigację, widoczny fokus, natywne FAQ obsługiwane klawiaturą i bez JavaScriptu.
+Brak nowych zależności, obrazków z internetu, zmyślonych opinii, cen i statystyk.
+
+ŹRÓDŁO I INTEGRACJA
+Znaleziony projekt: C:/Users/Aleksander Hoffmann/Documents/Codex/Pierwszy chatbot z odpowiedzią strumieniową.
+Kopia robocza i zrzuty: C:/Users/Aleksander Hoffmann/Documents/Codex/Podstrony dla i-sofa/laba-super-agent.
+Zmiany zastosowano w oryginalnym projekcie; skróty wszystkich przeniesionych plików są zgodne z przetestowaną kopią.
+Skrypt scripts/apply-welcome.ps1 stosuje wyłącznie wymienione pliki strony, integracji logowania i testów. Najpierw porównuje skróty oryginałów, aby nie nadpisać zmian wykonanych równolegle. Kopie wcześniejszych wersji zachowuje w .taste-skill/original-backup w kopii roboczej. Nie zmienia .env.local, modeli, migracji, pakietów ani ustawień konta.
+
+SAMODZIELNE DECYZJE
+- W bieżącym projekcie były materiały Shopify, więc odnaleziono aplikację po trasach /misje, /dashboard i /admin/security oraz jej funkcjach. Zachowano wszystkie zastane zmiany.
+- Nie ma PRODUKT.md. Treści wynikają z opisu użytkownika i kodu; dowody podaje AUDYT-FUNKCJI.txt.
+- Użytkownik nie podał treści przykładowego pytania. Wybrano: „Chcę stworzyć aplikację z AI. Od czego zacząć?”. Ta sama stała zasila demonstrację i przycisk w czacie. Odpowiedź na stronie jest ilustracją, oznaczoną „Przykład”, a nie wynikiem wywołania modelu.
+- Nie obiecujemy samodzielnego zbudowania ani publikacji produktu. Aplikacja nie ma narzędzi wykonujących kod i wdrożenia. Istniejąca persona modelu nadal dotyczy i-sofa; pozwala także na ogólne pytania i używanie narzędzi.
+- Główne funkcje: raport ze źródłami, porównanie trzech produktów, generowanie grafiki. Baza wiedzy ma administracyjny import; briefing jest wspólny i nie jest głównym elementem nauki tworzenia aplikacji, więc nie umieszczono ich w trzech obietnicach.
+- Zachowano Arial/Helvetica i Georgię, ciepły beż oraz istniejące kolory tekstu. Nowy akcent: #bb421d. Wszystkie nowe kolory są w jednym bloku zmiennych welcome.module.css; pozostałe style aplikacji nie zostały przebarwione.
+- Jasna góra, ciemna sekcja problemu, asymetryczny układ możliwości, otwarte kroki, lista sytuacji, FAQ i zamknięcie. Losowany układ split wykorzystano zgodnie z materiałem produktu. Losowany efekt letters-assemble pominięto, ponieważ jego obrót i dodatkowy system ruchu wykraczają poza wymaganie przesunięcia/przezroczystości i własnego przykładu.
+- Styl pisania: bezpośrednio do początkującej osoby, krótkie zdania, konkretne zadania, bez obietnic gwarantowanego wyniku nauki.
+- Rejestracja używa istniejącego /login?mode=signup. Powrót z przycisków strony to /?new=1, żeby przykład był widoczny nawet przy wcześniejszej historii rozmów. Pozostałe adresy powrotu zachowują dotychczasowe działanie.
+- Cron i webhook nadal wymagają istniejących sekretów; endpointy użytkownika nadal sprawdzają sesję przed bazą i modelem.
+
+DWIE RUNDY POPRAWEK
+Oceny są subiektywną oceną projektową, nie niezależnym certyfikatem.
+
+Runda 1 — pierwsze wrażenie 8/10, czytelność 8/10, ruch 7/10, telefon 8/10.
+Trzy słabe miejsca i wykonane poprawki:
+1. Nagłówek na komputerze rozbijał się na cztery wersy, z samotnym „własnej”. Poszerzono miarę, pozostawiając duży rozmiar i trzy logiczne wersy.
+2. Drobne podpisy telefonu były zbyt małe. Powiększono etykietę „Przykład”, podpisy, kontrolkę animacji i metadane; znak marki otrzymał cel dotykowy 44 px.
+3. Przykład prosił o wyszukanie materiałów, lecz odpowiedź proponowała projekt, a kilka nagłówków powtarzało tę samą myśl. Dopasowano pytanie i skrócono teksty, usunięto pusty slogan w stopce.
+Dowody: shots/round-1-1440-hero.png, shots/round-1-360-hero.png oraz pełne zrzuty.
+
+Runda 2 — pierwsze wrażenie 9/10, czytelność 8/10, ruch 8/10, telefon 8/10.
+Trzy słabe miejsca i wykonane poprawki:
+1. Kilka nagłówków miało ten sam rytm dwóch krótkich zdań. Uproszczono tytuły kroków i grupy odbiorców; „Nadaj pomysłowi kształt” zastąpiono konkretnym „Stwórz grafikę”.
+2. Na telefonie ukryty podział wiersza sklejał „LABA” i „dla”; nagłówek odbiorców zajmował zbyt dużo wysokości, a opisy były drobne. Dodano spację, skrócono nagłówek i zwiększono tekst opisów do 16 px.
+3. Kontrolka demonstracji pozostawała „Pokaż całość” po zakończeniu. Teraz zmienia się w „Odtwórz przykład”, a pominięcie animacji nie wyłącza wejść pozostałych sekcji.
+Dowody: shots/round-2-1440-hero.png, shots/round-2-360-full.png; końcowa kontrola w shots/round-final-checks.json.
+Ocena po poprawkach: pierwsze wrażenie 9/10, czytelność 9/10, ruch 8/10, telefon 9/10.
+
+BUILD I TESTY
+- Końcowy build oryginalnego projektu: npm run build — PASS (Turbopack), z istniejącą .env.local; bez zmiany konfiguracji i bez ujawniania jej wartości.
+- Produkcyjny build kopii: npm run build -- --webpack — PASS, kompilacja, TypeScript i generowanie tras. Webpack wykorzystano ze względu na współdzielony katalog istniejących node_modules; bez instalowania zależności.
+- Końcowe testy przeglądarkowe: 16/16 PASS. Pliki: auth.spec, auth-navigation.spec, welcome-onboarding.spec, admin-security.spec.
+- Zapis i odczyt danych oraz modele w tych testach są atrapami. Testy obejmują rejestrację, logowanie, powrót do czatu, pojedyncze wywołanie po kliknięciu przykładu, wylogowanie w wielu kartach, odświeżenie, przycisk Wstecz, wygaśnięcie sesji, ochronę API i administratora.
+- HTTP bez logowania: / -> 200; /misje, /dashboard, /admin/security -> 307 do /login z zachowaniem next.
+- Strona powitalna: zero żądań /api w przeglądarce. Audyt serwera potwierdza brak odczytów danych aplikacji i wywołań modelu w gałęzi publicznej. Sprawdzana jest wyłącznie sesja Auth.
+- Szerokości 1440, 1024, 820, 768, 390, 360 i 320 px: bez poziomego przewijania i elementów tekstowych poza ekranem; jedno h1; przycisk na pierwszym ekranie; bez błędów JavaScriptu.
+- Ograniczony ruch: zero aktywnych animacji, pełny tekst od razu. Sprawdzono także zmianę preferencji podczas odtwarzania i kontrolki pominięcia/powtórki.
+- Bez JavaScriptu: treść, oba główne linki i natywne FAQ dostępne. Klawiatura zaczyna od „Przejdź do treści” z widocznym obrysem.
+- Kontrast: przycisk 5,32:1; tekst pomocniczy na beżu 4,54:1, na jasnym tle 5,28:1; tekst pomocniczy na ciemnym tle 8,59:1.
+- Copy-lint końcowej treści: 0 FAIL, 1 WARN dotyczący krótkich zdań. Zachowano prosty styl zgodnie z wymaganiem użytkownika, bez sztucznego wydłużania tekstu.
+
+ZNANE OGRANICZENIA I NIESPRAWDZONE RZECZY
+- Nie wywoływano płatnych modeli ani nie tworzono realnego konta; nie sprawdzono dostarczenia e-maila, produkcyjnego OAuth, salda dostawcy i stanu migracji bazy.
+- Rozszerzony zestaw Node: 39/40 PASS. Istniejący tests/images.test.mjs nie przekazuje obowiązkowego conversationId; taki sam błąd występuje w oryginalnym projekcie. Test i produkcyjne funkcje obrazów pozostawiono bez zmian.
+- Dodatkowa diagnostyka potwierdziła, że pierwsze przesłanie zdjęcia działa z atrapą modelu, ale historia bazy zapisuje zdjęcie jako [obraz], więc nie odtwarza go w kolejnej turze. Strona nie obiecuje pamiętania zdjęć.
+- Dwa istniejące testy Google mają nieaktualne założenia: zwykły użytkownik nie ma już dostępu do /upload, a test stanu oczekiwania blokuje nawigację, na którą czeka jego odczyt DOM. Bezpośredni odczyt przeglądarki potwierdził „Chwileczkę…” i wszystkie przyciski zablokowane. Testów tych nie zmieniono.
+- Automatyczny pełny checker umiejętności nie ukończył pracy. Nie ma wyniku jego bramki ani pełnego pomiaru wydajności. Wykonano własną kontrolę w rzeczywistej przeglądarce; nie deklaruje się wyniku Lighthouse.
+- Główna część na małym telefonie jest wyższa niż ekran, żeby zachować czytelny nagłówek i całą rozmowę; główny przycisk jest widoczny bez przewijania. Sekcje mają wysokość wynikającą z treści, nie sztuczne wielokrotności ekranu.
+- Nie publikowano strony w internecie. Nie ustawiono nieznanej domeny canonical ani fikcyjnych danych prawnych.
+
+JAK OBEJRZEĆ
+Otwórz okno InPrivate w Edge albo incognito w Chrome: Ctrl+Shift+N.
+Wpisz http://127.0.0.1:3218/ — działający lokalny podgląd.
+Gdy serwer nie działa, w oryginalnym katalogu projektu uruchom:
+npm run dev -- --port 3218
+Okno prywatne nie ma Twojej sesji; pokaże stronę powitalną. Zalogowanie wraca do czatu.

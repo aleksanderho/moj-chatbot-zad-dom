@@ -1,8 +1,11 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { APICallError, generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output } from "ai";
+import { APICallError, NoObjectGeneratedError, NoOutputGeneratedError, Output } from "ai";
+import { generateText } from "../../../lib/model-usage.ts";
 import { z } from "zod";
 import { analysisSchema, validateAnalysis } from "../../analysis-schema.mjs";
-import { companyFacts, persona, rules } from "../chat/chat-instructions.mjs";
+import { analysisSystem } from "./instructions.mjs";
+export { analysisSystem } from "./instructions.mjs";
+import { containsProtectedOutput, OUTPUT_REFUSAL } from "../../../lib/output-guard.mjs";
 
 export class AnalysisError extends Error {
   constructor(code, message, status = 502) {
@@ -29,16 +32,6 @@ export async function checkModelSupport(model, signal) {
   if (!configured?.supported_parameters?.includes("structured_outputs")) throw unsupported();
 }
 
-export const analysisSystem = [
-  persona,
-  `Informacje firmy:\n${companyFacts.join("\n")}`,
-  `Zasady:\n${rules.join("\n")}`,
-  "Analizuj wyłącznie podaną wiadomość klienta i zwróć obiekt zgodny ze schematem.",
-  "category: sales = oferta i cena; support = problem techniczny; billing = płatność lub zwrot; unknown = brak rozpoznanej sprawy. Jeśli wiadomość zawiera kilka spraw, wybierz główną; przy niejasności ustaw needs_review=true.",
-  "priority: high wyłącznie przy blokadzie opłaconego spotkania zaczynającego się w ciągu godziny. Muszą być podane wszystkie te warunki. Pozostałe sprawy, także pilne zamówienia mebli, mają normal. Nie zakładaj, że i-sofa oferuje spotkania, i nie rezerwuj ich.",
-  "needs_review=true przy braku danych lub konieczności decyzji pracownika. Każdy wynik jest szkicem, także przy needs_review=false.",
-  "draft: krótka, uprzejma propozycja odpowiedzi po polsku. Przy brakach wskaż je w szkicu i skieruj sprawę do pracownika, bez twierdzenia, że przekazanie już nastąpiło. Nie dodawaj innych pól.",
-].join("\n\n");
 
 const examples = [
   ["Proszę o ofertę 8 sof.", { category: "sales", priority: "normal", draft: "Dziękuję za wiadomość. Czy chodzi o osiem sof do spania codziennego, czy bez funkcji spania? Model i wycena większej liczby sztuk wymagają sprawdzenia przez pracownika.", needs_review: true }],
@@ -50,6 +43,9 @@ const examples = [
 
 export async function analyzeMessage(message, { apiKey, model, signal }) {
   await checkModelSupport(model, signal);
+  let blockedOutput = false;
+  let refusal = false;
+  let incomplete = false;
   const openrouter = createOpenRouter({
     apiKey,
     fetch: async (url, options) => {
@@ -58,17 +54,28 @@ export async function analyzeMessage(message, { apiKey, model, signal }) {
       // Inspect it before SDK parsing, without returning or logging raw details.
       if (response.ok) {
         const body = await response.clone().json().catch(() => null);
+        if (body?.choices?.some(choice => {
+          const text = choice.message?.content;
+          if (containsProtectedOutput(text)) return true;
+          try { return containsProtectedOutput(JSON.parse(text)); } catch { return false; }
+        })) blockedOutput = true;
         if (body?.choices?.some((choice) => choice.message?.refusal || choice.finish_reason === "content_filter")) {
-          throw new AnalysisError("refusal", "Model odmówił przygotowania analizy. Wynik nie został utworzony.");
+          refusal = true;
         }
         if (body?.choices?.some((choice) => choice.finish_reason && choice.finish_reason !== "stop")) {
-          throw new AnalysisError("incomplete", "Odpowiedź modelu została przerwana lub nie została ukończona. Nie ma poprawnego wyniku analizy. Spróbuj ponownie.");
+          incomplete = true;
         }
       }
       return response;
     },
   });
-  const result = await generateText({
+  function checkResponse() {
+    if (blockedOutput) throw new AnalysisError("protected_output", OUTPUT_REFUSAL);
+    if (refusal) throw new AnalysisError("refusal", "Model odmówił przygotowania analizy. Wynik nie został utworzony.");
+    if (incomplete) throw new AnalysisError("incomplete", "Odpowiedź modelu została przerwana lub nie została ukończona. Nie ma poprawnego wyniku analizy. Spróbuj ponownie.");
+  }
+  let result;
+  try { result = await generateText({
     model: openrouter(model, {
       structuredOutputs: { strict: true },
       provider: { require_parameters: true, allow_fallbacks: false },
@@ -84,7 +91,10 @@ export async function analyzeMessage(message, { apiKey, model, signal }) {
     ],
     abortSignal: signal,
     maxRetries: 0,
-  });
+  }); } catch (error) { checkResponse(); throw error; }
+  // SDK usage is recorded even if the response is rejected or malformed JSON.
+  checkResponse();
+  if (containsProtectedOutput(result.text) || containsProtectedOutput(result.output)) throw new AnalysisError("protected_output", OUTPUT_REFUSAL);
   if (result.finishReason !== "stop") throw new AnalysisError("incomplete", "Odpowiedź modelu nie została ukończona. Analiza została odrzucona.");
   // SDK validation + explicit server boundary validation. No repaired fallback.
   const parsed = validateAnalysis(result.output);

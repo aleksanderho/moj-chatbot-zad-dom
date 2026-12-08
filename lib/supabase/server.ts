@@ -24,7 +24,7 @@ export async function createClient() {
   });
 }
 
-const getPageSession = cache(async () => {
+export const getPageSession = cache(async () => {
   const supabase = await createClient();
   if (!supabase) return null;
   try {

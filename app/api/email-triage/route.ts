@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withUser } from "../../../lib/auth.ts";
+import { checkRateLimit } from "../../../lib/rate-limit.ts";
 import { sameOrigin } from "../../../lib/request-origin.ts";
 import { MAX_BATCH_LENGTH, MAX_EMAIL_LENGTH, MAX_EMAILS } from "../../email-triage/schema.ts";
 import { triageEmails } from "./triage.ts";
@@ -10,6 +11,8 @@ const headers = { "Cache-Control": "private, no-store" };
 const requestSchema = z.strictObject({ text: z.string().trim().min(1).max(MAX_BATCH_LENGTH) });
 
 export const POST = withUser(async (request: Request) => {
+  const limited = await checkRateLimit(request, "/api/email-triage");
+  if (limited) return limited;
   // withUser verifies the session before body parsing, configuration or any model call.
   if (!sameOrigin(request)) return Response.json({ error: "Niedozwolone źródło żądania." }, { status: 403, headers });
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));

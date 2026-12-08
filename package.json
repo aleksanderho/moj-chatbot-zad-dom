@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "test:daily-limit": "node --test tests/daily-limit.test.mjs",
     "test:rls": "node --test tests/knowledge-rls.test.mjs tests/legacy-assignment.test.mjs",
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
@@ -14,7 +15,7 @@
     "webhook:test:bad-secret": "node scripts/webhook-test.mjs --bad-secret",
     "webhook:test:bad-data": "node scripts/webhook-test.mjs --bad-data",
     "webhook:test:repeat": "node scripts/webhook-test.mjs --repeat",
-    "test:chat": "node --import ./tests/setup.mjs --test tests/tools-chat.test.mjs tests/search-knowledge.test.mjs tests/persistence.test.mjs",
+    "test:chat": "node --import ./tests/setup.mjs --test tests/tools-chat.test.mjs tests/search-knowledge.test.mjs tests/persistence.test.mjs tests/knowledge-injection.test.mjs tests/notes.test.mjs",
     "test:auth": "node --import ./tests/setup.mjs --test tests/auth.test.mjs tests/travel.test.mjs tests/profile.test.mjs tests/profile-editor.test.mjs tests/documents.test.mjs"
   },
   "dependencies": {

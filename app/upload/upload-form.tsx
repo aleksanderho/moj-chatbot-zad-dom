@@ -28,7 +28,7 @@ export default function UploadForm() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       setDocuments(data.documents);
-    } catch { setListError("Nie udało się odświeżyć listy. Sprawdź połączenie lub rozpocznij sesję w czacie i spróbuj ponownie."); }
+    } catch (cause) { setListError(cause instanceof Error && cause.message !== "Failed to fetch" ? cause.message : "Nie udało się odświeżyć listy. Sprawdź połączenie i spróbuj ponownie."); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);

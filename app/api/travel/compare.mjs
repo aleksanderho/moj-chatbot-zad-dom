@@ -1,4 +1,6 @@
-import { generateText, Output } from "ai";
+import { Output } from "ai";
+import { generateText } from "../../../lib/model-usage.ts";
+import { UsageLimitError } from "../../../lib/rate-limit.ts";
 import { z } from "zod";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { travelReport } from "./travel.mjs";
@@ -43,7 +45,7 @@ export async function compareTravel(query, { signal, fetcher = fetch, recommend 
   const distinct = reports[0].location.name !== reports[1].location.name || reports[0].location.countryCode !== reports[1].location.countryCode;
   if (distinct && reports.every(report => report.cards.some(card => card.ok))) {
     try { recommendation = checkedRecommendation(await recommend(reports, signal), reports); }
-    catch { /* Never invent a recommendation when the model or data is unavailable. */ }
+    catch (error) { if (error instanceof UsageLimitError) throw error; }
   }
   return {
     reports, dzien: query.dzien,

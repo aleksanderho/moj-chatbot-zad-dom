@@ -17,6 +17,8 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_URL: "https://auth-test.example.test",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_only",
       NEXT_TELEMETRY_DISABLED: "1",
+      RATE_LIMIT_PER_HOUR: "50",
+      DAILY_TOKEN_LIMIT: "10000",
     },
   },
 });

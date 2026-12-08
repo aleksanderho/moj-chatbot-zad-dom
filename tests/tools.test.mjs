@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { aktualnyCzas, createTools, STEP_LIMIT } from "../app/api/chat/tools.mjs";
 
-const make = (fetcher, owner = "test-a") => createTools({ model: "test/model", owner, fetcher });
+const make = fetcher => createTools({ model: "test/model", fetcher });
 const json = body => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
 const run = (tools, name, args) => tools[name].execute(args);
 
@@ -40,12 +40,10 @@ test("czas i diagnostyka: poprawna strefa, błąd, konfiguracja bez sekretów", 
   assert.ok(!Number.isNaN(Date.parse(data.fetchedAt)));
 });
 
-test("notatki: zapis, odczyt, oddzielenie użytkowników", async () => {
-  const a = make(undefined, "notes-a");
-  const b = make(undefined, "notes-b");
-  await run(a, "notatki", { akcja: "zapisz", tresc: "Zadzwoń jutro" });
-  assert.equal((await run(a, "notatki", { akcja: "pokaz" })).notatki[0].tresc, "Zadzwoń jutro");
-  assert.deepEqual((await run(b, "notatki", { akcja: "pokaz" })).notatki, []);
+test("notatki: brak klienta sesji uniemożliwia zapis i odczyt", async () => {
+  const tools = make();
+  assert.equal((await run(tools, "notatki", { akcja: "zapisz", tresc: "Zadzwoń jutro" })).ok, false);
+  assert.equal((await run(tools, "notatki", { akcja: "pokaz" })).ok, false);
 });
 
 test("NBP: fallback A → B, data publikacji, oba kierunki, brak waluty", async () => {

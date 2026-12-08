@@ -1,12 +1,20 @@
 import { test, expect } from "@playwright/test";
 import { signInContext } from "./fixtures.mjs";
 import { testSession, testUser } from "../auth-fixtures.mjs";
+import { randomUUID } from "node:crypto";
 
-async function mockBrowserAuth(context) {
+async function mockBrowserAuth(context, user = testUser) {
   await context.route("https://auth-test.example.test/auth/v1/**", route => {
     if (new URL(route.request().url()).pathname.endsWith("/logout")) return route.fulfill({ status: 204 });
-    return route.fulfill({ json: testUser });
+    return route.fulfill({ json: user });
   });
+}
+
+async function expectPublicWelcome(page) {
+  await expect(page).toHaveURL(url => url.pathname === "/");
+  await expect(page.locator("[data-welcome] h1")).toHaveText("Meble do Twojego odpoczynku.");
+  await expect(page.getByRole("link", { name: "Porozmawiaj z doradcą", exact: true }).first()).toBeVisible();
+  await expect(page.locator("[data-private-screen], .message, .history-item, .profile-editor, .account-email")).toHaveCount(0);
 }
 
 for (const action of ["Zaloguj się", "Załóż konto"]) {
@@ -53,8 +61,9 @@ test("zalogowana osoba nie może użyć /login jako przekierowania poza aplikacj
 });
 
 test("wylogowanie czyści czat, historię i profil we wszystkich kartach; Wstecz nie przywraca danych", async ({ page, context }) => {
-  await signInContext(context, testUser);
-  await mockBrowserAuth(context);
+  const user = { ...testUser, id: randomUUID() };
+  await signInContext(context, user);
+  await mockBrowserAuth(context, user);
   const secret = "Poufna rozmowa poprzedniej osoby";
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Nowa rozmowa", exact: true })).toBeEnabled();
@@ -77,9 +86,16 @@ test("wylogowanie czyści czat, historię i profil we wszystkich kartach; Wstecz
     await expect(tab).toHaveURL(/\/login$/);
     await expect(tab.locator(".message, .history-item, .profile-editor, .account-email")).toHaveCount(0);
   }
-  for (let i = 0; i < 2; i++) {
+  for (const previousPath of ["/history", "/"]) {
     await page.goBack();
-    await expect(page).toHaveURL(/\/login(?:\?|$)/);
+    if (previousPath === "/") {
+      // The old chat URL is now allowed to resolve to the public welcome page.
+      await expectPublicWelcome(page);
+    } else {
+      await expect(page).toHaveURL(/\/login\?next=/);
+      expect(new URL(page.url()).searchParams.get("next")).toBe(previousPath);
+      await expect(page.getByRole("tab", { name: "Zaloguj się", exact: true })).toBeVisible();
+    }
     await expect(page.locator(".message, .history-item, .profile-editor, .account-email")).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(secret);
   }
@@ -100,8 +116,13 @@ for (const path of ["/", "/history", "/profile"]) {
     })).toEqual({ hidden: true, children: 0 });
     await context.clearCookies();
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
-    await expect(page).toHaveURL(/\/login\?next=/);
-    expect(new URL(page.url()).searchParams.get("next")).toBe(path);
+    if (path === "/") {
+      await expectPublicWelcome(page);
+    } else {
+      await expect(page).toHaveURL(/\/login\?next=/);
+      expect(new URL(page.url()).searchParams.get("next")).toBe(path);
+      await expect(page.getByRole("tab", { name: "Zaloguj się", exact: true })).toBeVisible();
+    }
     await expect(page.locator(".message, .history-item, .profile-editor, .account-email")).toHaveCount(0);
   });
 }

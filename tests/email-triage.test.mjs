@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { authCookie, mockAuth } from "./auth-fixtures.mjs";
+import { authCookie, authResponse, mockAuth, testUser } from "./auth-fixtures.mjs";
 import { POST } from "../app/api/email-triage/route.ts";
 import { validatedEmailTriageSchema } from "../app/email-triage/schema.ts";
 import { triageResult, triageProviderResponse } from "./fixtures/email-triage-service.mjs";
 import { sortTriageCards, summarizeTriage } from "../app/email-triage/results.ts";
+import { createUsageService } from "./fixtures/api-usage.mjs";
 
 const contextOf = body => JSON.parse(body.messages.at(-1).content);
 
@@ -15,6 +16,8 @@ const request = (text, cookie = authCookie(), overrides = {}) => new Request("ht
 
 test("triage: sesja, walidacja, osobne wywołania i niezależne wyniki", async t => {
   const previous = globalThis.fetch;
+  const usage = createUsageService();
+  t.beforeEach(() => { usage.rows.length = 0; usage.events.length = 0; });
   process.env.OPENROUTER_API_KEY = "test-key";
   process.env.OPENROUTER_MODEL = "test/model";
   process.env.OPENROUTER_EMBEDDING_MODEL = "openai/text-embedding-3-small";
@@ -38,13 +41,16 @@ test("triage: sesja, walidacja, osobne wywołania i niezależne wyniki", async t
       return Response.json({ object: "list", model: body.model, data: [{ object: "embedding", index: 0, embedding }], usage: { prompt_tokens: 5, total_tokens: 5 } });
     }
     if (url.includes("/rpc/match_chunks")) {
+      assert.equal(new URL(url).hostname, "auth-test.example.test");
+      assert.equal(new Headers(options.headers).get("apikey"), "sb_publishable_test_only");
+      assert.equal((await authResponse("https://auth-test.example.test/auth/v1/user", options).json()).id, testUser.id);
       completedSearches.add(embeddingInputs[body.query_embedding[0] - 1]);
       return knowledgeFailure ? Response.json({ message: "private-db-error" }, { status: 500 }) : Response.json(rows);
     }
     assert.ok(completedSearches.has(contextOf(body).mail), "baza musi być sprawdzona przed szkicem każdego maila");
     modelCalls.push(body);
     return reply(body);
-  });
+  }, usage);
   try {
     await t.test("401 przed czytaniem JSON i usługami, także bez konfiguracji", async () => {
       process.env.OPENROUTER_API_KEY = "";

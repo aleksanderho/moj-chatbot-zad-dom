@@ -1,0 +1,33 @@
+GATE: ERROR — checker umiejętności nie ukończył kontroli: consistency.mjs nie odczytał widoków 1440/390, check.mjs przekroczył czas, a copy-lint nie otrzymał wyrenderowanego dokumentu. Nie jest to wynik PASS. Nie zastosowano zwolnień ani nie zmieniano checkera.
+
+I-SOFA — STRONA Z MEBLAMI I DORADCA
+8 grudnia 2026 r.
+
+ZAKRES
+Przywrócono kierunek i-sofa zamiast strony o tworzeniu aplikacji. Publiczna strona prezentuje meble tapicerowane: sofy i kanapy, narożniki, fotele oraz dobór tkanin. Czat, logowanie i metadane używają nazwy i-sofa.
+Adres /meble zawsze pokazuje stronę z meblami, także po zalogowaniu. / pokazuje ją osobie niezalogowanej, a zalogowanej otwiera czat. Menu czatu ma link „Meble i-sofa”.
+Główny przycisk prowadzi do istniejącej rejestracji/logowania z powrotem do /?new=1. Model nie jest wywoływany przez stronę publiczną ani automatycznie po rejestracji. Przykład w czacie wysyła się po kliknięciu użytkownika.
+Zachowano limity, rejestr użycia, panel bezpieczeństwa, sesje oraz dostęp do prywatnych danych przez RLS. Nie zmieniano .env.local ani migracji w ramach tej korekty wyglądu.
+
+PROJEKT I MATERIAŁY
+Typ: produkt — internetowy sklep z meblami tapicerowanymi i doradcą.
+Paleta: biel, piaskowy #ede0d2 i ciemny tekst, według i-sofa.pl. Lokalny font Manrope, odmiany Latin i Latin Extended, wagi 200–800; licencja OFL dołączona.
+Układ: duże zdjęcie pod nagłówkiem (wylosowany product hero), trzy kategorie, rozmowa z doradcą na piaskowym tle, tkaniny i stopka. Na telefonie hero używa osobnego zdjęcia sofy w salonie, żeby zachować widoczny mebel.
+Ruch: wejście hero, odpowiedź linków na najechanie, pojedyncze wywołanie efektu picture-develops na zdjęciu salonu. Bez animowanych liczników, shaderów i automatycznych karuzel. Ograniczony ruch wyłącza animacje.
+Głos: po polsku, bezpośrednio do kupującej osoby, konkretne słowa: sofa, narożnik, wymiary, spanie, tkanina. Brak wymyślonych cen, opinii, rabatów, statystyk i terminów dostawy.
+Zdjęcia i logo pochodzą z oficjalnego i-sofa.pl; są zapisane lokalnie, wraz ze źródłami w public/isofa/sources.json. Nie użyto zastępczych fotografii innej marki ani wygenerowanych produktów. Nie ustalano domeny publikacji ani canonical; strona pozostaje lokalna.
+
+WERYFIKACJA
+- npm run typecheck: PASS.
+- npm run build: PASS, kompilacja, TypeScript, generowanie tras. Końcowy build używa lokalnej konfiguracji; sprawdzono brak testowego adresu Auth w publicznych chunkach.
+- Playwright: 10/10 PASS (auth-navigation.spec.mjs i welcome-onboarding.spec.mjs). Testy używają atrap usług, bez płatnych modeli i zakładania prawdziwych kont.
+- scripts/review-welcome.mjs: 1440x900, 1024x768, 820x1180, 768x1024, 390x844, 360x640 i 320x640. Bez poziomego przewijania i tekstów poza ekranem; jedno h1, przycisk na pierwszym ekranie, załadowane fotografie i polski font, brak błędów JavaScriptu/HTTP i brak żądań /api.
+- Sprawdzono ograniczony ruch (zero aktywnych animacji), nawigację CTA bez JavaScriptu i pierwszy fokus klawiatury na linku „Przejdź do treści”.
+- Przejrzano zrzuty desktop i telefon; poprawiono kadr hero na małych ekranach i opisy alternatywne zdjęć.
+- Niezależny przegląd: /meble i pliki /isofa/ zwracają200; profile/upload/admin-security nadal przekierowują do logowania; API profilu zwraca401; /meble/private i próba /isofa/../profile nie omijają ochrony. Wyjątek proxy obejmuje wyłącznie statyczny folder marki.
+- Dowody wizualne i dane kontroli: .taste-skill/isofa-review/. Katalog oddzielono od automatycznie czyszczonego test-results innych testów.
+- Nie wykonano pełnego audytu Lighthouse ani płatnego wywołania rzeczywistego modelu. Pełny checker umiejętności pozostał niedostępny, jak opisano na początku raportu.
+
+PODGLĄD
+http://127.0.0.1:3000/meble
+Gdy lokalny serwer nie działa: npm run dev w katalogu projektu.

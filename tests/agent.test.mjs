@@ -7,6 +7,7 @@ import { POST } from "../app/api/agent/route.ts";
 import { issueSession } from "./auth-fixtures.mjs";
 import { createImageTool } from "../app/api/agent/image-tool.mjs";
 import { withLimitSummary } from "../app/api/chat/agent-loop.mjs";
+import { createUserDataService } from "./fixtures/user-data.mjs";
 
 const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
 const request = (body, cookie = `sb-auth-test-auth-token=${issueSession()}`, origin) => new Request("http://localhost/api/agent", {
@@ -39,7 +40,9 @@ test("agent: generowanie obrazu w pętli, cały wynik do UI, tylko krótki tekst
   process.env.OPENROUTER_MODEL = "test/chat-model";
   const previous = globalThis.fetch;
   const sent = [];
+  const db = createUserDataService();
   globalThis.fetch = mockAuth(async (_url, options) => {
+    const stored = await db.fetch(_url, options); if (stored) return stored;
     const body = JSON.parse(options.body);
     sent.push(body);
     if (body.modalities?.includes("image")) return Response.json({ model: "google/actual-image-model", choices: [{ index: 0, message: {
@@ -53,9 +56,10 @@ test("agent: generowanie obrazu w pętli, cały wynik do UI, tylko krótki tekst
     const chat = new Chat({ transport: new DefaultChatTransport({ api: "http://localhost/api/agent", fetch: async (url, options) => {
       const headers = new Headers(options.headers); headers.set("cookie", cookie);
       const body = JSON.parse(options.body); body.mode = "chat"; body.generateImage = chat.messages.length <= 1;
+      body.conversationId = "99999999-9999-4999-8999-999999999999";
       return POST(new Request(url, { ...options, headers, body: JSON.stringify(body) }));
     } }) });
-    await chat.sendMessage({ text: "Wygeneruj wizualizację sofy" });
+    await chat.sendMessage({ text: "Narysuj krajobraz." });
     assert.equal(chat.status, "ready", chat.error?.message);
     assert.equal(sent.length, 3);
     assert.equal(sent[0].tool_choice.function.name, "generujObraz");
@@ -79,7 +83,7 @@ test("narzędzie obrazu: błąd po polsku i bez pliku w toModelOutput", async ()
   const previous = globalThis.fetch;
   globalThis.fetch = mockAuth(async () => Response.json({ error: { message: "private-provider-details", code: 503 } }, { status: 503 }));
   try {
-    const tool = createImageTool({ apiKey: "test-key" });
+    const tool = createImageTool({ apiKey: "test-key", request: request({}) });
     assert.equal(tool.inputSchema.safeParse({ prompt: "x".repeat(501) }).success, false);
     assert.equal(tool.inputSchema.safeParse({ prompt: " " }).success, false);
     assert.equal(tool.inputSchema.safeParse({ prompt: "x".repeat(500) }).success, true);

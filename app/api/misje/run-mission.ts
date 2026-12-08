@@ -1,5 +1,7 @@
 import "server-only";
-import { APICallError, generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output, stepCountIs } from "ai";
+import { APICallError, NoObjectGeneratedError, NoOutputGeneratedError, Output, stepCountIs } from "ai";
+import { generateText } from "../../../lib/model-usage.ts";
+import { UsageLimitError } from "../../../lib/rate-limit.ts";
 import { z } from "zod";
 import { getChatModel, webSearchTool } from "../../../lib/model.ts";
 import { isOneSentence, missionAnalysisSchema, missionOutputSchema, missionSections, sectionsFor, validateMissionProse, type MissionDefinition } from "../../../lib/missions.ts";
@@ -181,6 +183,7 @@ export async function runMission(mission: MissionDefinition, input: Record<strin
     if (!parsed.success || !validateMissionProse(mission, parsed.data)) throw new MissionError("Raport nie ma wymaganego układu lub liczby zdań. Spróbuj uruchomić misję ponownie.");
     return { ...base, sections: missionSections(mission, parsed.data) };
   } catch (error) {
+    if (error instanceof UsageLimitError) throw error;
     if (budget.signal.aborted) throw new MissionError("Misja przekroczyła limit czasu lub została przerwana. Zawęź temat i spróbuj ponownie.", 408);
     if (error instanceof MissionError) throw error;
     // OpenRouter can return HTTP 200 with an error envelope instead of a completion.

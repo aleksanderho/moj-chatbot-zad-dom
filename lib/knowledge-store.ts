@@ -1,8 +1,11 @@
 import "server-only";
-import { embedMany } from "ai";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { embedMany } from "./model-usage.ts";
+import { UsageLimitError } from "./rate-limit.ts";
 import { getEmbeddingModel } from "./model.ts";
-import { getSupabase } from "./supabase.ts";
 import { splitDocument } from "./document-chunks.ts";
+import { documentInputError } from "./input-guard.mjs";
+import { logCurrentSecurityEvent } from "./security-events.ts";
 
 export type Version = { id: number; created_at: string };
 export type ImportStage = "split" | "embedding" | "save";
@@ -16,8 +19,8 @@ export function databaseError(error: { code?: string; message?: string }): Knowl
   if (error.code === "PGRST202") return new KnowledgeError("Baza wymaga aktualizacji. Uruchom migrację knowledge_document_versions w Supabase SQL Editor, a potem spróbuj ponownie.");
   return new KnowledgeError("Nie udało się zatwierdzić operacji w bazie. Odśwież listę, aby sprawdzić wynik, i spróbuj ponownie. Poprzednia wersja jest chroniona transakcją.");
 }
-export async function listDocuments(title?: string) {
-  const db = getSupabase();
+// Pass the verified request's client so existing RLS applies to every query and RPC.
+export async function listDocuments(db: SupabaseClient, title?: string) {
   const documents: { id: number; title: string; created_at: string; chunks: number }[] = [];
   let after: number | undefined;
   while (true) {
@@ -31,10 +34,14 @@ export async function listDocuments(title?: string) {
     after = data[data.length - 1].id;
   }
 }
-export async function importDocument(input: { title: string; text: string; expected: Version[] }, signal: AbortSignal, progress: (stage: ImportStage) => void) {
+export async function importDocument(db: SupabaseClient, input: { title: string; text: string; expected: Version[] }, signal: AbortSignal, progress: (stage: ImportStage) => void) {
+  const invalid = documentInputError(input.title + "\n" + input.text);
+  if (invalid) {
+    await logCurrentSecurityEvent("odrzucony dokument", "Dokument zawiera polecenia skierowane do asystenta AI.");
+    throw new KnowledgeError(invalid, 400);
+  }
   progress("split");
   const content = splitDocument(input.text);
-  const db = getSupabase();
   const pending: { id: number; content: string }[] = [];
   let after: number | undefined;
   while (true) {
@@ -53,7 +60,7 @@ export async function importDocument(input: { title: string; text: string; expec
   try {
     ({ embeddings } = await embedMany({ model: getEmbeddingModel(), values, maxRetries: 0, maxParallelCalls: 2,
       abortSignal: AbortSignal.any([signal, AbortSignal.timeout(40_000)]) }));
-  } catch { throw new KnowledgeError("Nie udało się utworzyć embeddingów. Sprawdź model, klucz i saldo OpenRouter, a potem ponów import. Dokumenty nie zostały zmienione."); }
+  } catch (error) { if (error instanceof UsageLimitError) throw error; throw new KnowledgeError("Nie udało się utworzyć embeddingów. Sprawdź model, klucz i saldo OpenRouter, a potem ponów import. Dokumenty nie zostały zmienione."); }
   if (embeddings.length !== values.length || embeddings.some(vector => vector.length !== 1536 || !vector.every(Number.isFinite))) {
     throw new KnowledgeError("Model musi zwracać 1536 liczb na fragment. Sprawdź OPENROUTER_EMBEDDING_MODEL. Dokumenty nie zostały zmienione.", 502);
   }

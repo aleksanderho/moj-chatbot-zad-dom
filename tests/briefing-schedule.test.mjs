@@ -174,7 +174,7 @@ test("cron: jeden zapis na polski dzień, ręczne bez ograniczenia i krótkie lo
 test("istniejący schemat PostgreSQL: klucz crona jest unikalny i nie zmienia sekwencji ręcznych wpisów", async () => {
   const db = new PGlite();
   try {
-    await db.exec("create role service_role;");
+    await db.exec("create role service_role; create role authenticated; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql as $$ select null::uuid $$;");
     await db.exec(await readFile(new URL("../baza.sql", import.meta.url), "utf8"));
     const insertCron = () => db.query("insert into public.briefings(id, created_at, content, trigger_type) values ($1, $2, $3, 'cron') returning id", [-20261203, "2026-12-03T05:00:00Z", "Test"]);
     const outcomes = await Promise.allSettled([insertCron(), insertCron()]);

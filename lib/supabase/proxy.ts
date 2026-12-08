@@ -41,7 +41,9 @@ export async function updateSession(request: NextRequest) {
   // API handlers return 401 themselves; a redirect would hide that status.
   const isApi = path === "/api" || path.startsWith("/api/");
   const isLogin = path === "/login" || path === "/login/confirm" || path === "/auth/google" || path === "/auth/callback";
-  if (!signedIn && !isApi && !isLogin) {
+  // Only the furniture/welcome pages and authentication routes are public.
+  const isWelcome = path === "/" || path === "/meble";
+  if (!signedIn && !isApi && !isLogin && !isWelcome) {
     const redirect = NextResponse.redirect(new URL(loginHref(returnTo), request.url));
     response.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie));
     for (const name of ["cache-control", "expires", "pragma"]) {

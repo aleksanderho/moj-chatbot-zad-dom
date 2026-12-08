@@ -1,0 +1,158 @@
+{
+  "sourceSite": "https://i-sofa.pl/",
+  "retrievedAt": "2026-12-08",
+  "purpose": "Local i-sofa furniture assistant prototype; official brand and furniture imagery.",
+  "assets": [
+    {
+      "file": "hero-living-room.webp",
+      "src": "https://i-sofa.pl/cdn/shop/files/strona_glowna_zdjecie_7ad9de39-8a61-45df-b684-f033e9987a0f.webp?v=1769776145&width=1800",
+      "type": "hero",
+      "width": 1800,
+      "height": 720,
+      "bytes": 62352
+    },
+    {
+      "file": "category-sofas.webp",
+      "src": "https://i-sofa.pl/cdn/shop/files/miniaturka_sofy_z_materacem.webp?v=1771427501&width=1000",
+      "type": "sofas",
+      "width": 860,
+      "height": 600,
+      "bytes": 42850
+    },
+    {
+      "file": "category-corner-sofas.webp",
+      "src": "https://i-sofa.pl/cdn/shop/files/narozniki_rozkladane.jpg?width=1000",
+      "type": "corner sofas",
+      "width": 1000,
+      "height": 705,
+      "bytes": 74232
+    },
+    {
+      "file": "category-armchairs.webp",
+      "src": "https://i-sofa.pl/cdn/shop/files/fotele.jpg?v=1795521902&width=1000",
+      "type": "armchairs",
+      "width": 1000,
+      "height": 705,
+      "bytes": 58836
+    },
+    {
+      "file": "fabric-samples.webp",
+      "src": "https://i-sofa.pl/cdn/shop/files/Probki_zdjecia_1.webp?v=1769610006&width=800",
+      "type": "fabric",
+      "width": 237,
+      "height": 300,
+      "bytes": 18478
+    },
+    {
+      "file": "logo.webp",
+      "src": "https://i-sofa.pl/cdn/shop/files/i-sofa-logo_462x300.webp?v=1769598999",
+      "type": "official logo",
+      "width": 461,
+      "height": 300,
+      "bytes": 34665
+    },
+    {
+      "file": "corner-due-room.webp",
+      "src": "https://i-sofa.pl/cdn/shop/files/duearanz323_a89379b0-f7cf-4db8-b8ec-d98011be9c32.webp?v=1773925910&width=1600",
+      "type": "corner sofa room photograph",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 119406
+    },
+    {
+      "file": "sofa-dolly-room.webp",
+      "src": "https://i-sofa.pl/cdn/shop/files/sofaDOLLYanranz_2_OPIS.webp?width=1000",
+      "type": "sofa room photograph",
+      "width": 1000,
+      "height": 1000,
+      "bytes": 159586
+    },
+    {
+      "file": "corner-cloud-room.webp",
+      "src": "https://i-sofa.pl/cdn/shop/files/aranzcloud_1_OPIS.webp?width=1800",
+      "type": "corner sofa room photograph",
+      "width": 1800,
+      "height": 1800,
+      "bytes": 441862
+    },
+    {
+      "file": "armchair-ema.webp",
+      "src": "https://i-sofa.pl/cdn/shop/files/FotelEMAdospaniacodzinnegostelazwloski_1.webp?v=1761297056&width=1000",
+      "type": "armchair product photograph",
+      "width": 1000,
+      "height": 1000,
+      "bytes": 16890
+    },
+    {
+      "file": "sofa-bella.webp",
+      "src": "https://i-sofa.pl/cdn/shop/files/BELLA2_140_SFFMAYA15.webp?v=1766154520&width=1000",
+      "type": "sofa product photograph",
+      "width": 1000,
+      "height": 1000,
+      "bytes": 27726
+    },
+    {
+      "file": "corner-dolly.webp",
+      "src": "https://i-sofa.pl/cdn/shop/files/Naroznikdollyprawostronnystelazwloskifukcjaspaniacodzinnamaterac140cm_1.webp?v=1756906841&width=1000",
+      "type": "corner sofa product photograph",
+      "width": 1000,
+      "height": 1000,
+      "bytes": 19326
+    }
+  ],
+  "categories": {
+    "sofas": "https://i-sofa.pl/collections/sofy-i-kanapy",
+    "cornerSofas": "https://i-sofa.pl/collections/narozniki",
+    "armchairs": "https://i-sofa.pl/collections/fotele",
+    "fabricSamples": "https://i-sofa.pl/collections/probki-tkanin"
+  },
+  "notes": {
+    "recommendedHero": "corner-cloud-room.webp",
+    "recommendedCategories": [
+      "sofa-dolly-room.webp",
+      "corner-due-room.webp",
+      "category-armchairs.webp"
+    ],
+    "productCutouts": [
+      "sofa-bella.webp",
+      "corner-dolly.webp",
+      "armchair-ema.webp"
+    ],
+    "visualReference": {
+      "font": "Manrope",
+      "background": "#ffffff",
+      "sand": "#ede0d2",
+      "text": "#1d1d1d"
+    }
+  },
+  "fonts": [
+    {
+      "file": "manrope-latin-ext-variable.woff2",
+      "src": "https://fonts.gstatic.com/s/manrope/v23/xn7gYHE41ni1AdIRggmxSuXd.woff2",
+      "type": "font",
+      "family": "Manrope",
+      "style": "normal",
+      "weight": "200 800",
+      "subset": "latin-ext",
+      "unicodeRange": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+      "bytes": 15160,
+      "cssSource": "https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap",
+      "license": "SIL Open Font License 1.1",
+      "licenseSource": "https://github.com/google/fonts/blob/main/ofl/manrope/OFL.txt"
+    },
+    {
+      "file": "manrope-latin-variable.woff2",
+      "src": "https://fonts.gstatic.com/s/manrope/v23/xn7gYHE41ni1AdIRggexSg.woff2",
+      "type": "font",
+      "family": "Manrope",
+      "style": "normal",
+      "weight": "200 800",
+      "subset": "latin",
+      "unicodeRange": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+      "bytes": 24532,
+      "cssSource": "https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap",
+      "license": "SIL Open Font License 1.1",
+      "licenseSource": "https://github.com/google/fonts/blob/main/ofl/manrope/OFL.txt"
+    }
+  ]
+}

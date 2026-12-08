@@ -76,7 +76,6 @@ export default function TravelPanel({ active }: { active: boolean }) {
       <p className="hint trip-hint">Prognoza pogody obejmuje najbliższe 16 dni. Kurs i czas dotyczą chwili sprawdzenia.</p>
       <div aria-live="polite">
         {busy && <p className="typing" role="status"><span aria-hidden="true" />Sprawdzam źródła i przygotowuję podsumowanie…</p>}
-        {error && <div className="error" role="alert">{error}</div>}
         {report && <div className="trip-results-heading"><div><p className="eyebrow">Twój kierunek</p><h2>{report.location.name}<span> · {report.location.country}</span></h2><p>{report.dzien}</p></div><button type="button" className="refresh-button" disabled={busy} onClick={() => { void check(true); }}>Odśwież</button></div>}
         {compare ? <>
           {comparison && <div className="trip-results-heading"><div><p className="eyebrow">Ten sam termin · dwa kierunki</p><h2>Porównanie miast</h2><p>{comparison.dzien}</p></div><button type="button" className="refresh-button" disabled={busy} onClick={() => { void check(true); }}>Odśwież</button></div>}
@@ -95,6 +94,7 @@ export default function TravelPanel({ active }: { active: boolean }) {
           </aside>}
         </> : <TravelCards report={report} busy={busy} error={error} />}
         {report && !busy && <aside className="trip-summary"><p className="eyebrow">{report.summaryByAI ? "Wskazówki asystenta" : "Stan źródeł · podsumowanie AI niedostępne"}</p><h2>Co spakować, o czym pamiętać</h2><p>{report.summary}</p></aside>}
+        {error && !busy && <aside className="trip-summary"><h2>Podsumowanie niedostępne</h2><p className="error" role="alert">{error}</p></aside>}
       </div>
       <p className="trip-credit">Waluta kraju: <a href="https://github.com/unicode-org/cldr-json" target="_blank" rel="noopener noreferrer">Unicode CLDR</a>. Święta regionalne mogą nie dotyczyć wybranego miasta.</p>
     </section>

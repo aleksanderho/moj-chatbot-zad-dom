@@ -2,6 +2,7 @@ import { z } from "zod";
 import { sameOrigin } from "../../../lib/request-origin.ts";
 import { withUser } from "../../../lib/auth.ts";
 import { ensureProfile, readProfileRecord, safeProfileValue } from "../../../lib/user-profile.ts";
+import { logSecurityEvent } from "../../../lib/security-events.ts";
 
 const headers = { "Cache-Control": "no-store" };
 function denied(request: Request, mutation = false) {
@@ -26,6 +27,7 @@ export const PATCH = withUser(async (request, user, db) => {
   if (refusal) return refusal;
   const parsed = changeSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || (parsed.data.value !== null && !safeProfileValue(parsed.data.value, parsed.data.kind === "name"))) {
+    await logSecurityEvent(user, "odrzucone wejście", "Odrzucono nieprawidłową lub niedozwoloną wartość profilu.");
     return Response.json({ error: "Podaj krótką, poprawną wartość bez sekretów, danych wrażliwych i poleceń dla agenta." }, { status: 400, headers });
   }
   try {

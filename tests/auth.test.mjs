@@ -10,7 +10,7 @@ import { POST as googleLogin } from "../app/auth/google/route.ts";
 import { GET as googleCallback } from "../app/auth/callback/route.ts";
 import { createHash } from "node:crypto";
 
-const routes = await Promise.all(["agent", "conversations", "documents", "profile", "travel", "travel/session"].map(async name => ({ name, handlers: await import(`../app/api/${name}/route.ts`) })));
+const routes = await Promise.all(["agent", "conversations", "documents", "profile", "travel", "travel/session", "misje", "email-triage"].map(async name => ({ name, handlers: await import(`../app/api/${name}/route.ts`) })));
 
 test("każda metoda API odrzuca brak, starą i sfałszowaną sesję przed bazą, modelem i JSON", async () => {
   const original = globalThis.fetch;
@@ -84,8 +84,8 @@ test("błędy Auth są po polsku i nie ujawniają odpowiedzi dostawcy", () => {
 });
 
 test("nagłówek: tylko sprawdzone pola tożsamości Google, bez tokenów i niebezpiecznych avatarów", () => {
-  assert.deepEqual(accountDisplay(googleUser), { email: "google@example.test", name: "Anna Testowa", avatarUrl: "https://lh3.googleusercontent.com/a/test-avatar" });
-  assert.deepEqual(accountDisplay({ ...testUser, user_metadata: { full_name: "Podszycie", avatar_url: "https://evil.example/avatar" } }), { email: testUser.email, name: null, avatarUrl: null });
+  assert.deepEqual(accountDisplay(googleUser), { email: "google@example.test", name: "Anna Testowa", avatarUrl: "https://lh3.googleusercontent.com/a/test-avatar", isAdmin: false });
+  assert.deepEqual(accountDisplay({ ...testUser, user_metadata: { full_name: "Podszycie", avatar_url: "https://evil.example/avatar" } }), { email: testUser.email, name: null, avatarUrl: null, isAdmin: true });
   for (const avatar of ["javascript:alert(1)", "data:image/svg+xml,example", "http://lh3.googleusercontent.com/a/test", "https://googleusercontent.com.evil.example/avatar", "https://user:secret@lh3.googleusercontent.com/avatar"]) {
     const user = { ...googleUser, identities: [{ provider: "google", identity_data: { full_name: "Anna Testowa", avatar_url: avatar } }] };
     assert.equal(accountDisplay(user).avatarUrl, null);

@@ -1,0 +1,128 @@
+AUDYT FUNKCJI — LABA SUPER AGENT
+Data: 8 grudnia 2026 r.
+
+Zakres i źródło
+
+Audyt opiera się na odczycie kodu, a nie na wykonaniu płatnych operacji.
+Funkcje sprawdzono także z atrapami usług w testach; szczegóły w raporcie.
+Nie potwierdza dostępności modeli, salda dostawcy ani wdrożenia migracji
+w produkcyjnej bazie danych. Wyniki builda i kontroli strony są opisane
+osobno w WERYFIKACJA-LABA.txt.
+
+W otwartym folderze były podstrony Shopify dla i-sofa. Jako źródło wybrano
+pasujący projekt z katalogu:
+C:/Users/Aleksander Hoffmann/Documents/Codex/Pierwszy chatbot z odpowiedzią strumieniową
+Prace nad stroną wykonano w kopii laba-super-agent w bieżącym projekcie.
+Na etapie projektowania oryginalny katalog źródłowy i jego konfiguracja
+pozostały bez zmian. Końcowy zakres integracji opisuje WERYFIKACJA-LABA.txt.
+Nie znaleziono PRODUKT.md; treść oparto na opisie użytkownika
+i funkcjach potwierdzonych w kodzie. Nie utworzono fikcyjnego PRODUKT.md.
+
+Funkcje potwierdzone w implementacji
+
+1. Czat i narzędzia
+app/api/chat/chat-handler.ts podłącza narzędzia do rozmowy i zapisuje
+ukończoną wymianę wiadomości. app/api/chat/tools.mjs zawiera czas, pogodę,
+kursy NBP, święta, Wikipedię, kalkulator, notatki oraz diagnostykę.
+Wyszukiwanie internetowe jest podłączone przez lib/model.ts.
+Notatki zapisują się przez klienta zalogowanej osoby w tabeli notes.
+Zależności: dostępna usługa AI, konfiguracja oraz wymagane tabele i polityki.
+
+2. Misje
+lib/missions.ts definiuje raport, porównanie trzech firm lub produktów
+oraz analizę mebli pod nazwą „Ulepsz mebel”.
+app/api/misje/run-mission.ts wykonuje wyszukiwanie i przygotowuje wynik.
+lib/mission-comparison.ts wymaga źródeł dla informacji w porównaniu
+i jawnie pokazuje brak danych. Analiza mebli nie jest ogólnym audytem SaaS.
+
+3. Baza wiedzy
+lib/search-knowledge.ts wyszukuje do trzech pasujących fragmentów.
+app/chat-workspace.tsx pozwala zobaczyć wykorzystane źródła i ich treść.
+lib/knowledge-store.ts obsługuje dokumenty przez klienta sesji i RLS.
+app/upload/page.tsx oraz app/api/documents/route.ts ograniczają import
+i zarządzanie dokumentami do administratora. Dlatego strona powitalna
+nie obiecuje każdej osobie możliwości dodania własnych materiałów.
+
+4. Poranny briefing
+lib/briefings.ts pobiera pogodę dla Warszawy, kursy EUR i USD z NBP
+oraz wiadomości o AI w małych firmach. lib/data-sources.mjs ogranicza
+prasówkę do trzech wiadomości z ostatniego tygodnia.
+Wyniki są zapisywane w tabeli briefings. Historia jest wspólna dla osób
+zalogowanych, a nie prywatna dla jednego konta. Nie ma wysyłki powiadomień.
+
+5. Obrazy
+app/api/agent/image-tool.mjs wywołuje model obrazów przez OpenRouter
+na wyraźną prośbę użytkownika, z opisem do 500 znaków.
+app/api/chat/chat-handler.ts podłącza narzędzie do czatu,
+a app/chat-workspace.tsx wyświetla wynik. Obsłużono błędy i limit czasu.
+Nie sprawdzano rzeczywistego generowania ani dostępności modelu u dostawcy.
+
+Wybrane trzy możliwości na stronie
+
+Raport z podsumowaniem i źródłami; porównanie trzech produktów według
+wybranych kryteriów; generowanie obrazu z opisu. Każda ma implementację
+dostępną dla zalogowanej osoby i nie wymaga obiecywania tworzenia kodu.
+
+Granice obietnicy produktu
+
+Persona w app/api/chat/chat-instructions.mjs nadal opisuje asystenta
+sklepu i-sofa. app/api/chat/instructions.mjs dopuszcza ogólne pytania
+i korzystanie z narzędzi, ale projekt nie ma narzędzi do edytowania plików,
+uruchamiania kodu ani publikowania aplikacji. Strona przedstawia pomoc
+w zbieraniu informacji, porównywaniu i przygotowaniu materiałów.
+Nie gwarantuje nauki programowania ani samodzielnego zbudowania SaaS.
+Przykład na stronie to statyczna ilustracja, nie zapis rzeczywistej sesji.
+Pytanie współdzielone ze startowym przyciskiem czatu jest w lib/welcome-example.ts.
+
+Logowanie, przekierowania i dostęp
+
+app/page.tsx sprawdza getPageSession z lib/supabase/server.ts.
+Brak sesji zwraca stronę powitalną; poprawna sesja prowadzi do czatu.
+Publiczna gałąź nie odczytuje rozmów, profili ani dokumentów i nie wywołuje
+modelu. Weryfikacja sesji korzysta z Supabase Auth; nie jest odczytem
+danych aplikacji. app/landing/welcome-motion.tsx nie wykonuje żądań API.
+
+lib/supabase/proxy.ts pozostawia publiczne / i trasy uwierzytelniania.
+Pozostałe strony bez sesji kieruje na /login. app/admin/security/page.tsx
+także wymaga sesji przed odczytem panelu i nadal sprawdza administratora.
+API zwraca własne 401 zamiast przekierowania do strony HTML.
+lib/auth.ts sprawdza użytkownika przed uruchomieniem chronionego handlera.
+
+Zachowano istniejące wyjątki dla automatyzacji:
+app/api/cron/morning/route.ts wymaga CRON_SECRET w Authorization: Bearer.
+app/api/webhook/route.ts i app/api/webhook/morning/route.ts wymagają
+WEBHOOK_SECRET w tym samym nagłówku. Nie są to publiczne endpointy;
+sekret zastępuje sesję człowieka i jest sprawdzany przed usługami i bazą.
+
+Rejestrację e-mail/hasło obsługuje app/login/login-form.tsx;
+Google — app/auth/google/route.ts i app/auth/callback/route.ts.
+Linki strony prowadzą do logowania/rejestracji z powrotem do pustego czatu
+pod /?new=1. lib/auth-navigation.ts weryfikuje wewnętrzny adres powrotu.
+Gotowe pytanie jest wysyłane dopiero po kliknięciu w czacie.
+
+Dane i limity — podstawa odpowiedzi FAQ
+
+lib/chat-store.ts zapisuje historię rozmów; dostęp jest związany z kontem
+i politykami RLS. Treść potrzebna do odpowiedzi trafia do usługi AI.
+Nie ustalono czasu retencji, regionu przechowywania ani polityk treningowych
+dostawcy, dlatego strona nie składa takich obietnic.
+
+lib/rate-limit.ts egzekwuje limit godzinowy i dzienny oraz zwraca informację
+o ponowieniu. Wartości domyślne to 50 wywołań na godzinę i 10 000 tokenów
+na dzień, ale administrator może je zmienić w konfiguracji. Dlatego FAQ
+nie podaje tych liczb jako gwarantowanych limitów aktywnego środowiska.
+Korzystanie z aplikacji odbywa się w przeglądarce; nie ma wymogu instalacji
+programu po stronie osoby korzystającej z wdrożonej strony.
+
+Istniejące style i decyzja wizualna
+
+app/globals.css: --accent #ece3db, --ink #292723, --muted #6b655f,
+--line #e9e6e2. Tekst: Arial/Helvetica; wybrane nagłówki: Georgia.
+Tekst bazowy: 16 px, interlinia 1.6. Istniejące odstępy to m.in.
+8, 12, 16, 24 i 32 px; główny widok ma boczny odstęp 32 px.
+
+Strona zachowuje te rodziny fontów i ciepłe neutralne kolory. Nowy akcent
+oraz kolory tła i obramowania są zebrane w jednym bloku zmiennych .page
+w app/landing/welcome.module.css; kolory tekstu dziedziczą istniejące tokeny.
+Styl strony jest ograniczony do komponentu, aby nie przebudowywać innych
+widoków aplikacji. Nie dodano biblioteki ani obrazów z internetu.
