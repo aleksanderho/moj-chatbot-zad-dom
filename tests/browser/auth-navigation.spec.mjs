@@ -12,8 +12,10 @@ async function mockBrowserAuth(context, user = testUser) {
 
 async function expectPublicWelcome(page) {
   await expect(page).toHaveURL(url => url.pathname === "/");
-  await expect(page.locator("[data-welcome] h1")).toHaveText("Meble do Twojego odpoczynku.");
-  await expect(page.getByRole("link", { name: "Porozmawiaj z doradcą", exact: true }).first()).toBeVisible();
+  await expect(page.locator("[data-welcome] h1")).toHaveText("Znajdź mebel, który pasuje do Ciebie.");
+  const start = page.getByRole("link", { name: "Zacznij za darmo", exact: true });
+  await expect(start).toHaveCount(2);
+  await expect(start.first()).toBeVisible();
   await expect(page.locator("[data-private-screen], .message, .history-item, .profile-editor, .account-email")).toHaveCount(0);
 }
 
@@ -39,7 +41,7 @@ for (const action of ["Zaloguj się", "Załóż konto"]) {
     await page.getByLabel("E-mail", { exact: true }).fill(testUser.email);
     await page.getByLabel("Hasło", { exact: true }).fill("test-password-123");
     await page.getByRole("button", { name: action, exact: true }).click();
-    await expect(page.getByRole("button", { name: "Chwileczkę…", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: action === "Zaloguj się" ? "Loguję…" : "Tworzę konto…", exact: true })).toBeDisabled();
     await expect(page.getByLabel("Hasło", { exact: true })).toBeDisabled();
     // Even a second submit event cannot send another request while the first is pending.
     await page.locator("form.login-form").evaluate(form => form.requestSubmit());

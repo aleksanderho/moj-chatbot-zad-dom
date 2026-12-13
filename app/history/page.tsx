@@ -1,5 +1,5 @@
 import { requirePageSession } from "../../lib/supabase/server";
-import AccountMenu from "../account-menu";
+import PageHeader from "../page-header";
 import { accountDisplay } from "../../lib/account-display";
 import SessionBoundary from "../session-boundary";
 import { listConversations } from "../../lib/chat-store";
@@ -18,10 +18,7 @@ export default async function HistoryPage() {
 
   return (
     <SessionBoundary userId={user.id}><main className="history-shell">
-      <header className="app-header">
-        <div className="brand"><span className="brand-mark" aria-hidden="true">i.</span><div><h1>Historia rozmów</h1><p>Wróć do rozmowy i kontynuuj ją.</p></div></div>
-        <div className="header-actions"><a className="history-back" href="/">Wróć do czatu</a><AccountMenu account={accountDisplay(user)} /></div>
-      </header>
+      <PageHeader title="Historia rozmów" description="Wybierz rozmowę, żeby wrócić do ostatniej wiadomości." account={accountDisplay(user)} />
       <nav className="history-actions" aria-label="Rozmowy"><a className="history-new" href="/?new=1">Nowa rozmowa</a></nav>
       {failed ? <div className="error" role="alert">Nie udało się wczytać historii. <a href="/history">Spróbuj ponownie</a>.</div>
         : conversations.length === 0 ? <p className="history-empty">Nie masz jeszcze zapisanych rozmów. Rozpocznij pierwszą rozmowę.</p>

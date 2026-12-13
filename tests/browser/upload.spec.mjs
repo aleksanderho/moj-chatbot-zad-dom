@@ -42,16 +42,16 @@ test("lista, etapy, blokada wysyłki, potwierdzenia i błąd", async ({page,cont
   expect(await page.evaluate(()=>window.importBodies?.length??0)).toBe(0);
   page.once("dialog",dialog=>dialog.accept());
   await page.getByRole("button",{name:"Dodaj do bazy wiedzy"}).click();
-  for(const label of ["Dzielę tekst…","Tworzę embeddingi…","Zapisuję…"]) {
+  for(const label of ["Dzielę tekst…","Przygotowuję tekst do wyszukiwania…","Zapisuję…"]) {
     await expect(page.getByRole("status")).toHaveText(label);
     await expect(page.getByRole("button",{name:"Operacja w toku…"})).toBeDisabled();
   }
-  await expect(page.getByRole("status")).toHaveText("Zapisano dokument „Cennik”: 2 fragmentów");
+  await expect(page.getByRole("status")).toHaveText("Zapisano dokument „Cennik”. Liczba fragmentów wynosi 2.");
   expect(await page.evaluate(()=>window.importBodies[0].expected)).toEqual([{id:10,created_at:document.created_at}]);
   await page.getByLabel("Tytuł",{exact:true}).fill("Błąd");
   await page.getByLabel("Treść",{exact:true}).fill("Zachowaj treść.");
   await page.getByRole("button",{name:"Dodaj do bazy wiedzy"}).click();
-  await expect(page.locator("form").getByRole("alert")).toContainText("Etap: Tworzę embeddingi… Sprawdź saldo");
+  await expect(page.locator("form").getByRole("alert")).toContainText("Nie udało się przygotować tekstu do wyszukiwania.");
   await expect(page.getByLabel("Treść",{exact:true})).toHaveValue("Zachowaj treść.");
   await expect(page.getByRole("status")).toHaveCount(0);
   for(const width of [1440,768,390,320]) {

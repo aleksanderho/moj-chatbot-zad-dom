@@ -4,15 +4,17 @@ import { createUserDataService } from "./user-data.mjs";
 import { triageService } from "./email-triage-service.mjs";
 import { missionService } from "./mission-service.mjs";
 import { createUsageService } from "./api-usage.mjs";
+import { createAdminService } from "./admin-services.mjs";
 const usage = createUsageService();
+const admin = createAdminService(usage.events);
 // Dashboard sample only in the test server: exactly 80%, without calling an SDK.
 usage.rows.push({ id: "1", user_id: "44444444-4444-4444-8444-444444444444", user_email: "panel-private@example.test",
   input_tokens: 7000, output_tokens: 1000, created_at: Date.now() });
 const privateData = createUserDataService();
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, options = {}) => {
-  const auth = authResponse(input, options);
-  if (auth) return auth;
+  const panel = await admin(input, options);
+  if (panel) return panel;
   const limited = usage.fetch(input, options);
   if (limited) return limited;
   const privateResponse = await privateData.fetch(input, options);

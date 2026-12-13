@@ -38,7 +38,7 @@ export const missions: MissionDefinition[] = [
     tools: ["webSearch"],
     name: "Raport",
     description: "Sprawdź temat w internecie i otrzymaj raport po polsku z wnioskami oraz źródłami.",
-    fields: [{ id: "temat", label: "Temat", type: "text", maxLength: 200, placeholder: "Np. sposoby ograniczania zużycia energii w domu" }],
+    fields: [{ id: "temat", label: "Temat", type: "text", maxLength: 200, placeholder: "Np. jak dbać o welur" }],
     instruction: "Przygotuj rzeczowy raport po polsku na podany temat. Podsumowanie ma dokładnie 3 zdania, Najważniejsze informacje od 4 do 6 punktów, Wnioski od 2 do 3 punktów. Oddziel ustalenia od wniosków. Oprzyj treść wyłącznie na materiale z wyszukiwania; jasno wskaż niepewność i luki. Nie dopisuj faktów z pamięci. Nie umieszczaj adresów ani sekcji Źródła w treści: serwer doda linki zwrócone przez wyszukiwarkę.",
   },
   {
@@ -47,10 +47,10 @@ export const missions: MissionDefinition[] = [
     name: "Porównanie trzech firm",
     description: "Porównaj trzy firmy lub produkty według tych samych kryteriów, na podstawie informacji z internetu.",
     fields: [
-      { id: "firma1", label: "Firma lub produkt 1", type: "text", maxLength: 200, placeholder: "Np. Notion" },
-      { id: "firma2", label: "Firma lub produkt 2", type: "text", maxLength: 200, placeholder: "Np. Trello" },
-      { id: "firma3", label: "Firma lub produkt 3", type: "text", maxLength: 200, placeholder: "Np. Asana" },
-      { id: "kryteria", label: "Kryteria", type: "text", maxLength: 500, placeholder: "Np. darmowy plan, aplikacja mobilna, integracje", commaList: { minItems: 2, maxItems: 5, itemMaxLength: 80 } },
+      { id: "firma1", label: "Firma lub produkt 1", type: "text", maxLength: 200, placeholder: "Np. welur" },
+      { id: "firma2", label: "Firma lub produkt 2", type: "text", maxLength: 200, placeholder: "Np. plecionka" },
+      { id: "firma3", label: "Firma lub produkt 3", type: "text", maxLength: 200, placeholder: "Np. szenil" },
+      { id: "kryteria", label: "Kryteria", type: "text", maxLength: 500, placeholder: "Np. trwałość, czyszczenie", commaList: { minItems: 2, maxItems: 5, itemMaxLength: 80 } },
     ],
     comparison: { companyFields: ["firma1", "firma2", "firma3"], criteriaField: "kryteria" },
     instruction: "Porównaj trzy wskazane firmy lub produkty po polsku, według dokładnie tych samych kryteriów, zachowując ich kolejność. Korzystaj wyłącznie z przekazanych notatek i źródeł, bez wiedzy z pamięci. Uwzględnij różnice planów, regionów, walut i dat. Każda komórka ma zawierać krótką, rzeczową informację i identyfikatory źródeł z wyszukiwania tej firmy. Gdy brak informacji dla danego kryterium, zwróć wartosc: null i zrodla: []; nie zgaduj, nie wpisuj zera ani oceny punktowej. Wskaż jedną z porównywanych firm tylko gdy zebrane dane pozwalają na rzetelne porównanie; inaczej rekomendacja.firma: null. Uzasadnienie rekomendacji ma być dokładnie jednym zdaniem opartym na danych tabeli, z identyfikatorami źródeł. Nie dopisuj URL-i ani nazw firm lub kryteriów do schematu: serwer doda je z formularza.",
@@ -67,7 +67,7 @@ export const missions: MissionDefinition[] = [
     },
     tools: ["webSearch"],
     fields: [
-      { id: "url", label: "Link do strony", type: "url", maxLength: 2048, missingInputHint: "Wklej link do strony sklepu, kategorii mebli lub produktu.", placeholder: "https://lectus24.pl/kategorie/sofy-1507/" },
+      { id: "url", label: "Link do strony", type: "url", maxLength: 2048, missingInputHint: "Wklej link do strony sklepu, kategorii mebli lub produktu.", placeholder: "https://i-sofa.pl/" },
       { id: "opis", label: "Co ma zrobić agent?", type: "textarea", rows: 8, minLength: 10, maxLength: 5000, missingInputHint: "Opisz zadanie. Agent sam wyszuka dane — nie musisz wklejać raportu ani opinii.", placeholder: "Znajdź najlepiej sprzedającą się sofę w tej kategorii. Sprawdź opinie klientów, mocne i słabe strony oraz zaproponuj ulepszenia produktu." },
     ],
     website: {

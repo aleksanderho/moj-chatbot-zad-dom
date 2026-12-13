@@ -7,7 +7,7 @@ test("narzędzie zapisuje profil, potwierdza go i używa w nowej rozmowie", asyn
   await page.getByLabel("Wiadomość klienta", { exact: true }).fill("Mam na imię Ola.");
   await page.getByRole("button", { name: "Wyślij", exact: true }).click();
   await expect(page.locator(".message.assistant").last()).toContainText("Zapamiętałem: imię — Ola.");
-  await expect(page.locator(".tool-badge")).toContainText("zapiszProfil");
+  await expect(page.locator(".tool-badge")).toContainText("zapis profilu");
   await expect(ready).toBeEnabled();
   await ready.click();
   await page.reload();

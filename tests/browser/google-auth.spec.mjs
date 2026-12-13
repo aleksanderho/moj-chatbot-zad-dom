@@ -75,7 +75,7 @@ test("Google: oczekiwanie blokuje wszystkie przyciski logowania", async ({ page 
     await expect.poll(() => page.evaluate(() => ({
       label: document.querySelector('.google-login button')?.textContent,
       disabled: [...document.querySelectorAll('.google-login button, .login-submit, .login-tabs button')].every(button => button.disabled),
-    }))).toEqual({ label: "Chwileczkę…", disabled: true });
+    }))).toEqual({ label: "Otwieram logowanie Google…", disabled: true });
   } finally { release(); }
   await expect(page.locator("#auth-error")).toContainText("Google");
 });

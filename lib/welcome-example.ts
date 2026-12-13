@@ -1,3 +1,5 @@
 // Shared by the static welcome demonstration and the explicit chat action.
-export const WELCOME_QUESTION = "Szukam sofy do codziennego spania. Od czego zacząć?";
-export const WELCOME_ANSWER = "Zacznij od zmierzenia miejsca na sofę, także po rozłożeniu. Potem określ potrzebną powierzchnię spania i preferencje dotyczące tkaniny. Ile miejsca masz w pokoju i dla ilu osób ma być sofa?";
+export const WELCOME_QUESTION = "Szukam kompaktowej sofy do 125 cm szerokości. Co polecasz?";
+export const SLEEP_QUESTION = "Czy sofa ma się rozkładać?";
+export const WELCOME_ANSWER = `Wąskie boki zostawią więcej miejsca na siedzisko. ${SLEEP_QUESTION}`;
+export const SOFA_EXAMPLE_PATH = "/?new=1&example=sofa";

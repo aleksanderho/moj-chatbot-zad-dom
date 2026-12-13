@@ -10,9 +10,31 @@ import type { z } from "zod";
 import { knowledgeSources, withoutKnowledgeMarkers } from "./knowledge-sources";
 import { usedToolLabels } from "./tool-labels";
 import AccountMenu from "./account-menu";
+import { AdvisorBrand } from "./isofa-logo";
+import ThemeToggle from "./theme-toggle";
 import type { AccountDisplay } from "../lib/account-display";
 import { loginAfterSessionExpired } from "../lib/private-screen";
-import { WELCOME_QUESTION } from "../lib/welcome-example";
+import { SLEEP_QUESTION, SOFA_EXAMPLE_PATH, WELCOME_ANSWER, WELCOME_QUESTION } from "../lib/welcome-example";
+
+const toolNames = new Map([
+  ["searchKnowledge", "📚 baza wiedzy"],
+  ["webSearch", "🔎 wyszukiwanie"],
+  ["aktualnyCzas", "aktualna data i godzina"],
+  ["generujObraz", "tworzenie obrazu"],
+  ["zapiszProfil", "zapis profilu"],
+  ["pogoda", "pogoda"],
+  ["waluty", "kursy walut"],
+  ["swieta", "święta ustawowe"],
+  ["wikipedia", "Wikipedia"],
+  ["kalkulator", "obliczenia"],
+  ["czas", "czas lokalny"],
+  ["notatki", "notatki"],
+  ["diagnostyka", "sprawdzanie ustawień"],
+]);
+
+function toolName(name: string) {
+  return toolNames.get(name) ?? "zadanie doradcy";
+}
 
 const transport = new DefaultChatTransport<AgentMessage>({
   api: "/api/agent",
@@ -50,11 +72,15 @@ async function checkSession(signal?: AbortSignal) {
 }
 
 function errorMessage(error: Error) {
-  return error.message || "Nie udało się uzyskać odpowiedzi AI. Sprawdź połączenie i spróbuj ponownie.";
+  if (!error.message || /^(Failed to fetch|NetworkError|Load failed|Unexpected token|Failed to parse|Error|<|\{)|stream (?:has been )?closed/i.test(error.message)) {
+    return "Nie udało się odebrać odpowiedzi. Sprawdź połączenie i spróbuj ponownie.";
+  }
+  return error.message;
 }
 
 export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: boolean; modeTabs: ReactNode }) {
   const [message, setMessage] = useState("");
+  const [continueExample, setContinueExample] = useState(false);
   const [conversationId, setConversationId] = useState("");
   const { messages, sendMessage, status, error, regenerate, stop, setMessages } = useChat<AgentMessage>({
     transport,
@@ -91,7 +117,9 @@ export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: bool
           const id = crypto.randomUUID();
           setConversationId(id);
           setMessages([]);
-          window.history.replaceState(null, "", "/?new=1");
+          const withExample = query.get("example") === "sofa";
+          setContinueExample(withExample);
+          window.history.replaceState(null, "", withExample ? SOFA_EXAMPLE_PATH : "/?new=1");
         } else {
           const id = conversation?.id ?? crypto.randomUUID();
           setConversationId(id);
@@ -126,6 +154,7 @@ export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: bool
   const startedAt = useRef(0);
   const chatBusy = status === "submitted" || status === "streaming";
   const busy = chatBusy || preparingSession || readingPhoto || loadingHistory || Boolean(historyError);
+  const showExample = continueExample && messages.length === 0;
   const generating = (chatBusy || preparingSession) && (imageRequested || Boolean(messages.at(-1)?.parts.some(part => isToolUIPart(part) && getToolName(part) === "generujObraz" && (part.state === "input-streaming" || part.state === "input-available"))));
 
   async function submitChat(text: string, files: FileUIPart[] = [], generateImage = false, retry = false) {
@@ -143,10 +172,12 @@ export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: bool
       else {
         setMessage(""); setPhoto(null);
         if (fileInput.current) fileInput.current.value = "";
-        await sendMessage({ text: generateImage ? `Wygeneruj obraz: ${text}` : text, ...(files.length ? { files } : {}) }, { body: { mode: "chat", generateImage, conversationId } });
+        // The public example is a preview, not saved history. Send the context only with the first reply.
+        const prompt = showExample ? `${WELCOME_QUESTION}\n\n${SLEEP_QUESTION} ${text}` : text;
+        await sendMessage({ text: generateImage ? `Wygeneruj obraz: ${text}` : prompt, ...(files.length ? { files } : {}) }, { body: { mode: "chat", generateImage, conversationId } });
       }
     } catch (failure) {
-      if (!controller.signal.aborted) setMediaError(failure instanceof Error ? failure.message : "Nie udało się wysłać wiadomości.");
+      if (!controller.signal.aborted) setMediaError(failure instanceof Error ? errorMessage(failure) : "Nie udało się wysłać wiadomości. Spróbuj ponownie.");
     } finally {
       if (sessionRequest.current === controller) { sessionRequest.current = null; setPreparingSession(false); setImageRequested(false); sendLock.current = false; }
     }
@@ -215,11 +246,35 @@ export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: bool
         <span aria-hidden="true">+</span>Nowa rozmowa
       </button>
     </div>
-    <section id={`panel-${mode}`} role="tabpanel" aria-labelledby={`tab-${mode}`} hidden={!active}>
+    <section id={`panel-${mode}`} className={continueExample ? "sofa-chat" : undefined} role="tabpanel" aria-labelledby={`tab-${mode}`} hidden={!active}>
       {loadingHistory && <p role="status">Wczytuję rozmowę…</p>}
       {historyError && <div className="error" role="alert">{historyError}</div>}
-      <div className="conversation" role="log" aria-label={mode === "chat" ? "Rozmowa" : "Analiza JSON"} aria-live="polite" tabIndex={0}>
-        {messages.length === 0 && !loadingHistory && !historyError && <div className="welcome"><span className="welcome-mark" aria-hidden="true">i.</span><p className="eyebrow">Twój doradca i-sofa</p><h2>{profileName ? `Cześć, ${profileName}!` : "Cześć!"}</h2><p>Pomogę Ci wybrać sofę, narożnik, fotel i tkaninę do Twojego wnętrza.</p>{!profileName && <p>Jak mam się do Ciebie zwracać?</p>}<button className="welcome-example" type="button" disabled={busy || stopping} onClick={() => { void submitChat(WELCOME_QUESTION); }}>{WELCOME_QUESTION}</button></div>}
+      <div className="conversation" role="log" aria-label={mode === "chat" ? "Rozmowa" : "Analiza"} aria-live="polite" tabIndex={0}>
+        {messages.length === 0 && !loadingHistory && !historyError && (showExample ? (
+          <div className="sofa-preview">
+            <div className="message user"><strong>Przykład</strong><p>{WELCOME_QUESTION}</p></div>
+            <div className="message assistant"><strong>Doradca i-sofa</strong><p>{WELCOME_ANSWER}</p></div>
+            {!message.trim() && !photo && (
+              <div className="sofa-choices" role="group" aria-label={SLEEP_QUESTION}>
+                {["Tak, z funkcją spania", "Nie, tylko do siedzenia"].map(answer => (
+                  <button key={answer} type="button" disabled={busy || stopping} onClick={() => void submitChat(answer)}>{answer}</button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="welcome">
+            <svg className="sofa-symbol" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M5 18v2m14-2v2M6 14h12v-2a2 2 0 1 1 4 0v3a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-3a2 2 0 1 1 4 0zM12 5v9" />
+            </svg>
+            <h2>{profileName ? `Cześć, ${profileName}` : "Cześć"}</h2>
+            <p><span>Jakiego mebla szukasz?</span> Opisz go lub wybierz przykładowe pytanie.</p>
+            <button className="welcome-example" type="button" disabled={busy || stopping} onClick={() => { void submitChat(WELCOME_QUESTION); }}>
+              {WELCOME_QUESTION}
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        ))}
         {messages.map((item) => {
           const sources = item.parts.filter(part => part.type === "source-url" && /^https?:\/\//i.test(part.url));
           const usedTools = usedToolLabels(item.parts);
@@ -229,7 +284,10 @@ export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: bool
           <div className={`message ${item.role}`} key={item.id}>
             <strong>{item.role === "user" ? "Ty" : "Doradca i-sofa"}</strong>
             {item.role === "assistant" && usedTools.length > 0 && <ol className="agent-steps" aria-label="Użyte narzędzia w kolejności">
-              {usedTools.map(({ id, name }, index) => <li key={id}><span>{index + 1}. {name === "searchKnowledge" ? "📚 baza wiedzy" : name === "webSearch" ? "🔎 wyszukiwanie" : name === "aktualnyCzas" ? "🕒 aktualnyCzas" : name === "generujObraz" ? "🎨 generujObraz" : name}</span>{index < usedTools.length - 1 && <span className="step-arrow" aria-hidden="true">→</span>}</li>)}
+              {usedTools.map(({ id, name }, index) => <li key={id}>
+                <span>{index + 1}. {toolName(name)}</span>
+                {index < usedTools.length - 1 && <span className="step-arrow" aria-hidden="true">→</span>}
+              </li>)}
             </ol>}
             {item.parts.map((part, index) => {
               if (part.type === "file" && /^data:image\/(png|jpeg|webp);base64,/.test(part.url)) return <div key={index}>
@@ -244,17 +302,17 @@ export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: bool
               const interrupted = item.metadata?.interrupted && !failed && !done;
               const source = output?.sourceUrl;
               return <div className="tool-result" key={index}>
-                <span className="tool-badge">{getToolName(part)} · {interrupted ? "Przerwane" : failed ? "Nie udało się" : done ? "Gotowe" : "Pracuje…"}</span>
-                {failed && <p className="hint">{output?.message ?? "Narzędzie nie mogło wykonać zadania. Sprawdź argumenty i spróbuj ponownie."}</p>}
+                <span className="tool-badge">{toolName(getToolName(part))} · {interrupted ? "Przerwane" : failed ? "Nie udało się" : done ? "Gotowe" : "W toku…"}</span>
+                {failed && <p className="hint">{output?.message ?? "Nie udało się wykonać zadania. Sprawdź podane informacje i spróbuj ponownie."}</p>}
                 {getToolName(part) === "generujObraz" && output?.ok && output.url && /^data:image\/(png|jpeg|webp);base64,/.test(output.url) && <div>
                   <img className="generated-image" src={output.url} alt="Wygenerowany obraz" />
                   <a className="image-download" href={output.url} download={`i-sofa-obraz.${output.mediaType === "image/jpeg" ? "jpg" : output.mediaType === "image/webp" ? "webp" : "png"}`}>Pobierz</a>
-                  <small className="image-model">Model: {output.modelId || "dostawca nie zwrócił identyfikatora"}</small>
+                  <small className="image-model">Model: {output.modelId || "brak informacji"}</small>
                 </div>}
                 {source && /^https:\/\/(pl\.wikipedia\.org|open-meteo\.com|api\.nbp\.pl|date\.nager\.at)\//.test(source) && <a className="source-badge" href={source} target="_blank" rel="noopener noreferrer">Źródło ↗</a>}
               </div>;
             })}
-            {item.role === "assistant" && (item.metadata?.vision || item.metadata?.generatedImage) && <small className="image-model">Model: {item.metadata.modelId || "dostawca nie zwrócił identyfikatora"}</small>}
+            {item.role === "assistant" && (item.metadata?.vision || item.metadata?.generatedImage) && <small className="image-model">Model: {item.metadata.modelId || "brak informacji"}</small>}
             {item.role === "assistant" && knowledge.length > 0 && <div className="knowledge-sources">
               <strong>Źródła z bazy wiedzy</strong>
               <p className="hint">Podobieństwo oznacza dopasowanie tekstów, nie pewność odpowiedzi.</p>
@@ -279,7 +337,7 @@ export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: bool
           </div>
         ); })}
       </div>
-      {busy && !loadingHistory && !historyError && <p className="typing" role="status"><span aria-hidden="true" />{generating ? "Generuję obraz…" : readingPhoto ? "Wczytuję zdjęcie…" : status === "submitted" ? "Czekam na odpowiedź…" : "Agent pisze…"}</p>}
+      {busy && !loadingHistory && !historyError && <p className="typing" role="status"><span aria-hidden="true" />{generating ? "Przygotowuję obraz…" : readingPhoto ? "Wczytuję zdjęcie…" : status === "submitted" ? "Czekam na odpowiedź…" : "Doradca pisze…"}</p>}
       {mediaError && <div className="error" role="alert">{mediaError}</div>}
       {error && (
         <div className="error" role="alert">
@@ -289,18 +347,18 @@ export function ChatPanel({ mode, active, modeTabs }: { mode: Mode; active: bool
       )}
       <form className="composer" onSubmit={handleSubmit}>
         {photo && <div className="photo-preview"><img src={photo.url} alt="Zdjęcie gotowe do wysłania" /><span>{photo.filename}</span><button type="button" disabled={busy} onClick={() => { setPhoto(null); if (fileInput.current) fileInput.current.value = ""; }}>Usuń zdjęcie</button></div>}
+        <label className="sr-only" htmlFor={`message-${mode}`}>Wiadomość klienta</label>
+        <div className="input-row">
+          <input id={`message-${mode}`} value={message} onChange={(event) => setMessage(event.target.value)} placeholder={showExample ? "Wpisz odpowiedź…" : "Zapytaj o mebel…"} autoComplete="off" disabled={busy} />
+          {loadingHistory || historyError ? <button type="submit" disabled>Wyślij</button> : busy || stopping
+            ? <button type="button" disabled={stopping} onClick={() => { void handleStop(); }}>{stopping ? "Zatrzymuję…" : "Stop"}</button>
+            : <button type="submit" disabled={!message.trim() && !photo}>Wyślij</button>}
+        </div>
         <div className="media-actions">
           <input className="sr-only" id="chat-photo" type="file" accept="image/jpeg,image/png,image/webp" ref={fileInput} disabled={busy || stopping} onChange={event => selectPhoto(event.target.files?.[0])} />
           <button type="button" disabled={busy || stopping} onClick={() => fileInput.current?.click()}>Dodaj zdjęcie</button>
           <button type="button" disabled={busy || stopping || !message.trim() || Boolean(photo)} onClick={() => { void generatePicture(); }}>Wygeneruj obraz</button>
-          <small>JPG, PNG, WebP · do 4 MB. Opis do generowania: do 500 znaków.</small>
-        </div>
-        <label className="sr-only" htmlFor={`message-${mode}`}>Wiadomość klienta</label>
-        <div className="input-row">
-          <input id={`message-${mode}`} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Zapytaj o sofę, narożnik lub tkaninę…" autoComplete="off" disabled={busy} />
-          {loadingHistory || historyError ? <button type="submit" disabled>Wyślij</button> : busy || stopping
-            ? <button type="button" disabled={stopping} onClick={() => { void handleStop(); }}>{stopping ? "Zatrzymuję…" : "Stop"}</button>
-            : <button type="submit" disabled={!message.trim() && !photo}>Wyślij</button>}
+          <small>JPG, PNG, WebP · do 4 MB. Opis obrazu może mieć do 500 znaków.</small>
         </div>
         <div className="image-suggestions" role="group" aria-label="Podpowiedzi opisów obrazu">
           {imageSuggestions.map((prompt, index) => <button key={prompt} type="button" disabled={busy || stopping} onClick={() => { setMessage(prompt); setMediaError(""); document.getElementById(`message-${mode}`)?.focus(); }}>{["Beżowa sofa w salonie", "Kącik z zielonym fotelem", "Salon z narożnikiem"][index]}</button>)}
@@ -340,7 +398,7 @@ export function AnalysisPanel({ active }: { active: boolean }) {
         throw new Error(typeof body?.error === "string" ? body.error : typeof body?.error?.message === "string" ? body.error.message : "Analiza nie powiodła się. Spróbuj ponownie.");
       }
       const parsed = analysisSchema.safeParse(body?.result);
-      if (!parsed.success) throw new Error("Serwer nie zwrócił kompletnego wyniku analizy. Wynik został odrzucony.");
+      if (!parsed.success) throw new Error("Nie udało się dokończyć analizy. Spróbuj ponownie.");
       if (current.signal.aborted) return;
       setResult(parsed.data);
     } catch (failure) {
@@ -348,7 +406,7 @@ export function AnalysisPanel({ active }: { active: boolean }) {
       setError(current.signal.aborted ? "Analiza została przerwana. Nie ma zatwierdzonego wyniku."
         : failure instanceof Error && failure.name === "TimeoutError" ? "Przekroczono czas oczekiwania. Nie ma zatwierdzonego wyniku."
         : failure instanceof TypeError ? "Błąd połączenia. Nie ma zatwierdzonego wyniku. Spróbuj ponownie."
-        : failure instanceof Error ? failure.message : "Nie udało się uzyskać analizy. Spróbuj ponownie.");
+        : failure instanceof Error && failure.name === "Error" ? errorMessage(failure) : "Nie udało się uzyskać analizy. Spróbuj ponownie.");
     } finally {
       if (controller.current === current) {
         controller.current = null;
@@ -360,20 +418,20 @@ export function AnalysisPanel({ active }: { active: boolean }) {
   return (
     <section id="panel-json" role="tabpanel" aria-labelledby="tab-json" hidden={!active}>
       <div className="conversation analysis" aria-label="Wynik analizy" aria-live="polite">
-        {!result && !busy && !error && <p className="hint">Wklej wiadomość klienta, aby przygotować analizę i szkic odpowiedzi.</p>}
-        {busy && <p role="status">Analizuję wiadomość… Wynik pokażę po zakończeniu i walidacji.</p>}
+        {!result && !busy && !error && <div className="welcome"><h2>Analiza wiadomości</h2><p>Wklej wiadomość klienta. Doradca określi jej priorytet i przygotuje szkic odpowiedzi.</p></div>}
+        {busy && <p role="status">Analizuję wiadomość i sprawdzam odpowiedź…</p>}
         {error && <div className="error" role="alert">{error}</div>}
         {result && (
           <article>
             <h2>Analiza wiadomości — i-sofa</h2>
             <dl className="analysis-fields">
-              <div><dt>Kategoria</dt><dd>{result.category}</dd></div>
-              <div><dt>Priorytet</dt><dd>{result.priority === "high" ? "Wysoki (high)" : "Normalny (normal)"}</dd></div>
+              <div><dt>Kategoria</dt><dd>{{ sales: "Sprzedaż", support: "Pomoc", billing: "Rozliczenia", unknown: "Inna" }[result.category]}</dd></div>
+              <div><dt>Priorytet</dt><dd>{result.priority === "high" ? "Wysoki" : "Normalny"}</dd></div>
               <div><dt>Status sprawdzenia</dt><dd>{result.needs_review ? "Wymaga sprawdzenia przez pracownika" : "Nie wymaga dodatkowego sprawdzenia według analizy"}</dd></div>
             </dl>
             <h3>Szkic odpowiedzi</h3>
             <p className="draft">{result.draft}</p>
-            <p className="hint">To wyłącznie szkic, również gdy needs_review = false. Żadna wiadomość nie została wysłana.</p>
+            <p className="hint">Sprawdź szkic przed użyciem. Żadna wiadomość nie została wysłana.</p>
           </article>
         )}
       </div>
@@ -394,8 +452,13 @@ export default function Home({ account, initialMode = "chat" }: { account: Accou
   const [mode, setMode] = useState<Mode | "travel">(initialMode);
   const [closed, setClosed] = useState(false);
   return (
-    <main className={mode === "travel" && !closed ? "dashboard-shell travel-mode" : undefined}>
-      <header className="app-header"><div className="brand"><span className="brand-mark" aria-hidden="true">i.</span><div><h1>i-sofa</h1><p>Twój doradca od mebli tapicerowanych.</p></div></div><div className="header-actions"><AccountMenu account={account} />{!closed && <button className="workspace-exit" type="button" aria-label="Wyjdź i zakończ bieżące rozmowy" onClick={() => setClosed(true)}>Wyjdź</button>}</div></header>
+    <main className={mode === "travel" && !closed ? "dashboard-shell travel-mode" : "chat-shell"}>
+      <header className="app-header chat-header">
+        <AdvisorBrand asHeading />
+        <ThemeToggle />
+        <AccountMenu account={account} />
+        {!closed && <button className="workspace-exit" type="button" aria-label="Wyjdź i zakończ bieżące rozmowy" onClick={() => setClosed(true)}>Zakończ czat</button>}
+      </header>
       {closed ? (
         <div className="closed">
           <p>Rozmowa została zakończona.</p>
@@ -404,12 +467,12 @@ export default function Home({ account, initialMode = "chat" }: { account: Accou
       ) : (
         <>
           <nav className="workspace-navigation" aria-label="Menu aplikacji">
-            <a href="/meble">Meble i-sofa</a>
+            <a href="/meble"><span>Meble <span className="store-name">i-sofa</span></span></a>
             <a href="/history">Historia</a>
             <a href="/profile">Profil</a>
             {account.isAdmin && <a href="/upload">Baza wiedzy</a>}
-            {account.isAdmin && <a href="/admin/security">Bezpieczeństwo</a>}
-            <a href="/email-triage">Triage</a>
+            {account.isAdmin && <a href="/admin/dashboard">Panel</a>}
+            <a href="/email-triage">Maile</a>
             <a href="/misje">Misje</a>
             <a href="/briefings">Briefingi</a>
           </nav>
@@ -425,7 +488,7 @@ export default function Home({ account, initialMode = "chat" }: { account: Accou
                     document.getElementById(`tab-${next}`)?.focus();
                   }
                 }}>
-                {item === "chat" ? "Zwykły tekst" : item === "json" ? "Analiza JSON" : "Misja podróży"}
+                {item === "chat" ? "Czat" : item === "json" ? "Analiza" : "Podróż"}
               </button>
             ))}
           </div>} />

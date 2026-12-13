@@ -38,10 +38,12 @@ function ResultCard({ card }: { card: TriageCard }) {
         <Draft text={card.result.szkic} />
         {card.sources.length > 0 && <ul className={styles.sources} aria-label="Źródła szkicu">{card.sources.map(source => <li key={source.sourceId}>📎 Źródło: {source.title}</li>)}</ul>}
         {card.knowledgeWarning && <p className={styles.knowledgeWarning}>{card.knowledgeWarning}</p>}
-        <div className={styles.copyRow}><button type="button" onClick={() => { void copyDraft(); }}>Kopiuj szkic</button><span role="status">{copyStatus}</span></div>
+        <div className={styles.copyRow}><button className="secondary" type="button" onClick={() => { void copyDraft(); }}>Kopiuj szkic</button><span role="status">{copyStatus}</span></div>
       </> : <>
         <h3 id={`email-${card.index}`}>Nie udało się przygotować wyniku</h3>
-        <p className={styles.cardError}>{card.error}</p>
+        <p className={styles.cardError}>{/model nie zwrócił|konfigurac|supabase/i.test(card.error)
+          ? "Nie udało się przeanalizować tego maila. Spróbuj ponownie tylko z tą wiadomością."
+          : card.error}</p>
       </>}
     </article>
   </li>;
@@ -70,12 +72,20 @@ export default function TriageForm() {
       });
       if (response.status === 401) { loginAfterSessionExpired(); return; }
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(typeof body?.error === "string" ? body.error : "Nie udało się posortować maili. Spróbuj ponownie.");
+      if (!response.ok) {
+        const message = [400, 429].includes(response.status) && typeof body?.error === "string"
+          ? body.error
+          : "Nie udało się posortować maili. Spróbuj ponownie za chwilę.";
+        setError(message);
+        return;
+      }
       const parsed = triageResponseSchema.safeParse(body);
-      if (!parsed.success) throw new Error("Serwer zwrócił niekompletne wyniki. Spróbuj ponownie.");
+      if (!parsed.success) { setError("Wyniki sortowania są niepełne. Spróbuj ponownie."); return; }
       if (!controller.signal.aborted) setResults(parsed.data.results);
     } catch (failure) {
-      if (!controller.signal.aborted) setError(failure instanceof Error && failure.name !== "TimeoutError" ? failure.message : "Przekroczono czas oczekiwania. Spróbuj ponownie z mniejszą liczbą maili.");
+      if (!controller.signal.aborted) setError(failure instanceof Error && failure.name === "TimeoutError"
+        ? "Sortowanie trwało zbyt długo. Spróbuj ponownie z mniejszą liczbą maili."
+        : "Nie udało się pobrać wyników. Sprawdź połączenie i spróbuj ponownie.");
     } finally {
       if (request.current === controller) { request.current = null; setBusy(false); }
     }
@@ -84,13 +94,16 @@ export default function TriageForm() {
   const failures = results.filter(result => !result.ok).length;
   const summary = summarizeTriage(results);
   return <>
-    <form className={styles.form} onSubmit={event => { void sortEmails(event); }} aria-busy={busy}>
+    <form className={styles.form} onSubmit={event => { void sortEmails(event); }}>
       <label htmlFor="triage-emails">Maile do posortowania</label>
-      <p id="triage-help" className={styles.help}>Wklej maksymalnie 10 maili. Rozdziel je linią zawierającą tylko <code>---</code>. Jeden mail może mieć do 20 000 znaków.</p>
-      <textarea id="triage-emails" rows={12} value={text} onChange={event => setText(event.target.value)} disabled={busy} maxLength={MAX_BATCH_LENGTH} aria-describedby="triage-help" placeholder={"Od: Anna\nTemat: Pytanie o ofertę\nDzień dobry, proszę o informacje o sofie.\n---\nOd: Piotr\nTemat: Problem z logowaniem\nDzień dobry, nie mogę się zalogować."} />
-      <div className={styles.actions}><button type="submit" disabled={busy || !text.trim()}>Posortuj</button><p role="status" aria-live="polite">{busy ? "Agent sortuje…" : results.length ? `Gotowe. Poprawne wyniki: ${results.length - failures} z ${results.length}.${failures ? ` Błędy: ${failures}.` : ""}` : ""}</p></div>
+      <p id="triage-help" className={styles.help}>Możesz wkleić do 10 maili po 20 000 znaków. Między wiadomościami wpisz w osobnym wierszu trzy myślniki <code>---</code>.</p>
+      <textarea id="triage-emails" rows={9} value={text} onChange={event => setText(event.target.value)} disabled={busy} maxLength={MAX_BATCH_LENGTH} aria-describedby="triage-help" placeholder={"Od: Anna\nTemat: Wymiary sofy\nJak szeroka jest sofa po rozłożeniu?\n---\nOd: Piotr\nTemat: Tkanina na fotel\nCzy mogę zamówić próbki tkanin?"} />
+      <div className={styles.actions}>
+        <button type="submit" aria-busy={busy} disabled={busy || !text.trim()}>Posortuj</button>
+        <p role="status">{busy ? "Agent sortuje…" : results.length ? `Gotowe. Poprawne wyniki: ${results.length - failures} z ${results.length}.${failures ? ` Błędy: ${failures}.` : ""}` : ""}</p>
+      </div>
       {error && <p className="error" role="alert">{error}</p>}
-      <p className={styles.notice}>Szkice są do przeczytania i sprawdzenia przez człowieka. Żaden mail nie zostanie wysłany.</p>
+      <p className={styles.help}>Sprawdź szkice przed użyciem. Żaden mail nie zostanie wysłany.</p>
     </form>
     {results.length > 0 && <section className={styles.results} aria-labelledby="triage-results">
       <h2 id="triage-results">Wyniki sortowania</h2><p className={styles.help}>Od najwyższego priorytetu. Przy tym samym priorytecie zachowujemy kolejność maili.</p>

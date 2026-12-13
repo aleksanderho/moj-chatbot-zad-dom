@@ -27,14 +27,19 @@ export default function ProfileEditor({ initialProfile }: { initialProfile: Prof
       if (!response.ok) throw new Error(body.error || "Nie udało się zmienić profilu.");
       setProfile(body.profile);
       setStatus(change ? change.value === null ? "Usunięto pozycję." : "Zapisano zmianę." : "Profil został wyczyszczony.");
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Nie udało się zmienić profilu."); }
+    } catch (failure) {
+      setError(failure instanceof Error && failure.name === "Error" ? failure.message : "Nie udało się zmienić profilu. Sprawdź połączenie i spróbuj ponownie.");
+    }
     finally { setPending(false); }
   }
   return <section className="profile-editor" aria-label="Edycja profilu">
     <Field key={`name:${profile.name}`} label="Imię" initial={profile.name ?? ""} pending={pending} save={value => { void mutate({ kind: "name", value }); }} remove={() => { void mutate({ kind: "name", value: null }); }} />
     <h2>Preferencje</h2>
     {Object.entries(profile.preferences).map(([key, value]) => <Field key={`${key}:${JSON.stringify(value)}`} label={labels[key] ?? key} initial={typeof value === "string" ? value : JSON.stringify(value)} pending={pending} save={value => { void mutate({ kind: "preference", key, value }); }} remove={() => { void mutate({ kind: "preference", key, value: null }); }} />)}
-    {Object.keys(profile.preferences).length === 0 && <p className="history-empty">Nie masz zapisanych preferencji.</p>}
+    {Object.keys(profile.preferences).length === 0 && <div className="history-empty">
+      <p>Nie masz zapisanych preferencji.</p>
+      <a href="/">Powiedz doradcy, jakie kolory lubisz</a>
+    </div>}
     {error && <p className="error" role="alert">{error}</p>}
     <p role="status" aria-live="polite">{pending ? "Zapisuję…" : status}</p>
     <button type="button" disabled={pending || (!profile.name && !Object.keys(profile.preferences).length)} onClick={() => { if (window.confirm("Wyczyścić imię i wszystkie preferencje? Historie rozmów pozostaną zapisane.")) void mutate(); }}>Wyczyść cały profil</button>

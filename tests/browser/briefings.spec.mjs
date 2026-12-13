@@ -12,6 +12,7 @@ test("briefingi: cron bez ciasteczek, logowanie strony, wspólne wyniki, odświe
   expect(new URL(login.headers().location, login.url()).pathname).toBe("/login");
   await signInContext(context);
   await page.goto("/briefings");
+  await expect(page.locator("header").getByRole("img", { name: "i-sofa", exact: true })).toHaveAttribute("src", "/isofa/logo.webp");
   await expect(page.getByText("Nie ma jeszcze zapisanych briefingów.", { exact: false })).toBeVisible();
 
   await context.clearCookies();

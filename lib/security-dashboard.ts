@@ -11,7 +11,10 @@ const timestamp = z.iso.datetime({ offset: true });
 const schema = z.object({
   starts_at: timestamp, resets_at: timestamp, generated_at: timestamp,
   daily_token_limit: z.number().int().positive(),
-  logs: z.array(z.object({ ...identity, id: z.string(), created_at: z.string(), kind: z.string(), reason: z.string() })),
+  logs: z.array(z.object({
+    ...identity, id: z.string(), created_at: z.string(), kind: z.string(), reason: z.string(),
+    target_user_id: z.string().nullish(), target_email: z.string().nullish(),
+  })),
   alerts: z.array(z.object({ ...identity, kind: z.string(), last_at: z.string() })),
   token_alerts: z.array(usage),
   ranking: z.array(usage),

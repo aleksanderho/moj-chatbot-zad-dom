@@ -16,8 +16,8 @@ test("triage wymaga sesji na stronie i w endpointzie", async ({ context }) => {
 test("triage: nawigacja, praca, wyniki, błąd jednej karty i kopiowanie", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/?new=1");
-  await page.getByRole("link", { name: "Triage", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Triage maili" })).toBeVisible();
+  await page.getByRole("link", { name: "Maile", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sortowanie maili" })).toBeVisible();
   const submit = page.getByRole("button", { name: "Posortuj", exact: true });
   await expect(submit).toBeDisabled();
   await page.getByLabel("Maile do posortowania").fill("Od: Anna\nTemat: Pierwszy mail\nPytanie o cenę.\n---\nAWARIA_TESTOWA\n---\nOd: Piotr\nTemat: Trzeci mail\nProśba o ofertę.");

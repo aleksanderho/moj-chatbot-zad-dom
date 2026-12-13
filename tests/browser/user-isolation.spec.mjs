@@ -21,7 +21,7 @@ test("dwa konta mają osobną historię i profil także przy tym samym dawnym ch
     await expect(page.locator(".message.assistant").last()).toContainText("Zapamiętałem: ulubione jedzenie — pierogi.");
     await expect(page.getByRole("button", { name: "Nowa rozmowa", exact: true })).toBeEnabled();
     await page.goto("/?new=1");
-    await expect(page.getByRole("heading", { name: "Cześć, Ola!", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Cześć, Ola", exact: true })).toBeVisible();
     await page.goto("/profile");
     await expect(page.getByLabel("Imię", { exact: true })).toHaveValue("Ola");
     expect((await second.request.get(`/api/conversations?id=${id}`)).status()).toBe(404);
@@ -53,7 +53,7 @@ test("dwa konta mają osobną historię i profil także przy tym samym dawnym ch
     await expect(page.getByLabel("Imię", { exact: true })).toHaveValue("Jan");
     await expect(page.getByLabel("Ulubione jedzenie", { exact: true })).toHaveCount(0);
     await page.goto("/?new=1");
-    await expect(page.getByRole("heading", { name: "Cześć, Jan!", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Cześć, Jan", exact: true })).toBeVisible();
     await expect(page.locator("body")).not.toContainText("Ola");
     await page.getByLabel("Wiadomość klienta", { exact: true }).fill("Sprawdź profil konta B.");
     await page.getByRole("button", { name: "Wyślij", exact: true }).click();

@@ -6,15 +6,15 @@ test("menu jest dostępne w każdym trybie; klawiatura zachowuje szkic, a nowa r
   const newConversation = page.getByRole("button", { name: "Nowa rozmowa", exact: true });
   await expect(newConversation).toBeEnabled();
   await page.getByLabel("Wiadomość klienta", { exact: true }).fill("Szkic zachowany między trybami");
-  await page.getByRole("tab", { name: "Zwykły tekst" }).focus();
+  await page.getByRole("tab", { name: "Czat" }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "Analiza JSON" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Analiza" })).toBeFocused();
   await expect(page.getByLabel("Wiadomość klienta do analizy")).toBeVisible();
-  await expect(menu.getByRole("link")).toHaveCount(6);
+  await expect(menu.getByRole("link")).toHaveText(["Meble i-sofa", "Historia", "Profil", "Baza wiedzy", "Panel", "Maile", "Misje", "Briefingi"]);
   await expect(menu.getByRole("link", { name: "Briefingi" })).toBeVisible();
   await expect(newConversation).toBeVisible();
   await page.keyboard.press("End");
-  await expect(page.getByRole("tab", { name: "Misja podróży" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Podróż" })).toBeFocused();
   await expect(menu.getByRole("link", { name: "Historia" })).toBeVisible();
   await expect(newConversation).toBeVisible();
   await page.keyboard.press("Home");
@@ -25,11 +25,11 @@ test("menu jest dostępne w każdym trybie; klawiatura zachowuje szkic, a nowa r
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: `test-results/workspace-navigation-${width}.png`, fullPage: true });
   }
-  await page.getByRole("tab", { name: "Analiza JSON" }).click();
+  await page.getByRole("tab", { name: "Analiza" }).click();
   await newConversation.click();
   await expect(page).toHaveURL(/\/\?new=1$/);
   await expect(newConversation).toBeEnabled();
-  await expect(page.getByRole("tab", { name: "Zwykły tekst" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Czat" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByLabel("Wiadomość klienta", { exact: true })).toHaveValue("");
 });
 
@@ -46,7 +46,7 @@ test("nowa rozmowa pozostaje zablokowana podczas wysyłania, również po zmiani
   await page.getByLabel("Wiadomość klienta", { exact: true }).fill("Wiadomość testowa");
   await page.getByRole("button", { name: "Wyślij", exact: true }).click();
   await expect(newConversation).toBeDisabled();
-  await page.getByRole("tab", { name: "Analiza JSON" }).click();
+  await page.getByRole("tab", { name: "Analiza" }).click();
   await expect(newConversation).toBeVisible();
   await expect(newConversation).toBeDisabled();
   release();

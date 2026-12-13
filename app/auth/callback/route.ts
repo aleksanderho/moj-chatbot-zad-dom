@@ -1,6 +1,7 @@
 import { createRequestClient } from "../../../lib/supabase/request.ts";
 import { loginHref, safeReturnTo } from "../../../lib/auth-navigation.ts";
 import { requestOrigin } from "../../../lib/request-origin.ts";
+import { isBanned } from "../../../lib/account-status.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
       const { error } = await supabase.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined);
       if (!error) {
         const { data: { user }, error: verificationError } = await supabase.auth.getUser();
-        if (!verificationError && user?.email && !user.is_anonymous) {
+        if (!verificationError && user?.email && !user.is_anonymous && !isBanned(user)) {
           return finish(new Response(null, { status: 303, headers: { Location: new URL(returnTo, origin).toString() } }));
         }
       }

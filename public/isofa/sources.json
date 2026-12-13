@@ -3,6 +3,37 @@
   "retrievedAt": "2026-12-08",
   "purpose": "Local i-sofa furniture assistant prototype; official brand and furniture imagery.",
   "assets": [
+    { "file": "../../app/icon.png", "src": "logo 1200 x 1200.png", "type": "user-supplied-icon", "edit": "Transparent background (imagegen)", "width": 1200, "height": 1200, "bytes": 14182 },
+    { "file": "app-192.png", "src": "../../app/icon.png", "type": "pwa-icon", "background": "#f0e3db", "width": 192, "height": 192, "bytes": 2268 },
+    { "file": "app-512.png", "src": "../../app/icon.png", "type": "pwa-icon", "background": "#f0e3db", "width": 512, "height": 512, "bytes": 5333 },
+    { "file": "../../app/apple-icon.png", "src": "../../app/icon.png", "type": "apple-touch-icon", "background": "#f0e3db", "width": 180, "height": 180, "bytes": 2030 },
+    { "file": "../../app/opengraph-image.png", "src": "sofa-125.webp, logo.webp, manrope-latin-variable.woff2", "type": "local-link-preview", "width": 1200, "height": 630 },
+    { "file": "advice-sofa.webp", "src": "DSC_3846.JPG", "type": "user-supplied-advice-gallery", "width": 1500, "height": 1000, "bytes": 114498 },
+    { "file": "advice-corner.webp", "src": "ISOFA_STILLS_14451_caly_naroznik_4x5.jpeg", "type": "user-supplied-advice-gallery", "width": 1440, "height": 1800, "bytes": 148444 },
+    { "file": "advice-chairs.webp", "src": "codex-clipboard-0f8331a9-ed4c-4c39-918a-1715d5ccb74e.png", "type": "user-supplied-advice-gallery", "width": 1000, "height": 1000, "bytes": 52250 },
+    {
+      "file": "maya-chair.webp",
+      "src": "P1530978.JPG",
+      "source": "User-supplied photograph of the chair in MAYA 15",
+      "type": "chair-preview",
+      "width": 1536,
+      "height": 1536,
+      "bytes": 240994
+    },
+    { "file": "maya-15.webp", "src": "codex-clipboard-598958d7-445b-43c0-93b7-b552fe49a3bc.png", "type": "user-supplied-swatch", "width": 160, "height": 160, "bytes": 6570 },
+    { "file": "maya-21.webp", "src": "codex-clipboard-41c9aaa3-10dc-4ea9-8490-e6a8a88154a8.png", "type": "user-supplied-swatch", "width": 160, "height": 160, "bytes": 7904 },
+    { "file": "maya-06.webp", "src": "codex-clipboard-ff6097da-0f6b-487e-baf7-3326feda5796.png", "type": "user-supplied-swatch", "width": 160, "height": 160, "bytes": 7370 },
+    { "file": "maya-07.webp", "src": "codex-clipboard-b4871162-224e-4a63-9557-fa1ebc770f11.png", "type": "user-supplied-swatch", "width": 160, "height": 160, "bytes": 5948 },
+    { "file": "maya-09.webp", "src": "codex-clipboard-9a8501e0-40ec-4439-becf-94c2340e1084.png", "type": "user-supplied-swatch", "width": 160, "height": 160, "bytes": 6350 },
+    {
+      "file": "sofa-125.webp",
+      "src": "DSC_3530.JPG",
+      "source": "Photograph provided by the site owner, 2026-12-13",
+      "type": "welcome-hero",
+      "width": 1440,
+      "height": 2160,
+      "bytes": 160936
+    },
     {
       "file": "hero-living-room.webp",
       "src": "https://i-sofa.pl/cdn/shop/files/strona_glowna_zdjecie_7ad9de39-8a61-45df-b684-f033e9987a0f.webp?v=1769776145&width=1800",

@@ -43,6 +43,53 @@ Odmowa 429 podaje czas odnowienia i Retry-After. Sprawdzamy zakończone użycie 
 modelem, więc rozpoczęte już wywołania mogą przekroczyć próg. Cron i webhook pozostają
 poza limitami użytkownika, z sekretem w Authorization.
 
+## Panel administratora i-sofa
+
+Po migracjach limitów uruchom w Supabase SQL Editor [20261213_admin_panel.sql](supabase/migrations/20261213_admin_panel.sql),
+a następnie [20261214_admin_dashboard_periods.sql](supabase/migrations/20261214_admin_dashboard_periods.sql).
+Jeśli panel jest już zainstalowany, wystarczy drugi plik. Wykonaj go jako właściciel bazy
+z dostępem do `auth.users` oraz `public.conversations`. Funkcja `admin_dashboard(integer)`
+zwraca tylko zagregowane dane dzienne. Może ją wywołać wyłącznie `service_role`.
+Na każdej stronie i w akcji zmieniającej blokadę serwer sprawdza sesję i listę `ADMIN_EMAILS`.
+
+Link „Panel” w czacie prowadzi do `/admin/dashboard`. Przełącznik ustawia 7 dni (domyślnie)
+lub 30 dni. Okres obejmuje dziś oraz 6 lub 29 poprzednich dni w strefie `Europe/Warsaw`.
+
+### Kontrola czterech kafelków w Supabase
+
+W SQL Editor uruchom całe [zapytanie kontrolne](supabase/check_admin_dashboard.sql).
+Zapytanie tylko czyta tabele źródłowe. Wybierz wiersz z odpowiednią wartością `dni` i porównaj
+`od_dnia` i `do_dnia` z datami w panelu. Obie daty są wliczone w okres.
+
+1. **Nowi użytkownicy** — `nowe_konta` liczy konta w `auth.users` utworzone w tym okresie,
+   dla których `deleted_at` jest puste.
+2. **Rozmowy** — `rozmowy` liczy wiersze `public.conversations` według `created_at`.
+3. **Tokeny** — `tokeny` to suma `wejscie` i `wyjscie` z `public.api_usage`.
+   Kolumna `niepelne` liczy wywołania, dla których brakuje co najmniej jednej wartości.
+   Wliczamy każdy zgłoszony kierunek, nawet gdy drugi jest nieznany.
+4. **Koszt w USD** — `koszt_usd` to szacunek. Dla każdego wywołania pomnóż tokeny wejściowe
+   i wyjściowe przez właściwe [stawki za milion](lib/model-prices.ts), zsumuj iloczyny
+   i podziel przez milion. Zapytanie robi to automatycznie. Przy zmianie cennika
+   odśwież także stawki kontrolne w zapytaniu. Panel zaokrągla wynik do 8 miejsc po przecinku.
+
+`bez_wyceny` zlicza każdy wiersz z niepełnymi tokenami albo zużyciem bez znanej ceny
+tylko raz. Rezerwacje z dwoma zerami nie zwiększają licznika. Gdy licznik jest dodatni
+lub w całym okresie nie ma zużycia, `koszt_usd` wynosi NULL, a kafelek pokazuje „brak danych”.
+Automaty działające poza `api_usage` nie wchodzą do zestawienia.
+
+### Konta i bezpieczeństwo
+
+Na `/admin/users` rozmowy oraz zapisane odmowy obejmują całą historię.
+Blokada Supabase Auth trwa 876 000 godzin lub do odblokowania. Aplikacja sprawdza
+bieżącą odpowiedź Auth przy każdym nowym żądaniu. Operacja nie przerywa już rozpoczętych
+odpowiedzi. W `security_events` pola `user_id` i `user_email` wskazują administratora,
+a `target_user_id` i `target_email` wskazują konto docelowe. Zapis żądania poprzedza
+zmianę w Auth. Po potwierdzeniu serwer aktualizuje ten sam wpis. Jeśli wpis nadal
+ma rodzaj „żądanie blokady” albo „żądanie odblokowania”, sprawdź stan konta w Auth.
+
+Testy lokalne panelu bez danych produkcyjnych uruchom poleceniem
+`node --import ./tests/setup.mjs --test tests/admin-dashboard.test.mjs tests/admin-users.test.mjs tests/admin-sql.test.mjs`.
+
 Panel /admin/security jest dostępny wyłącznie dla e-maili z ADMIN_EMAILS po sprawdzeniu
 sesji na serwerze. Pokazuje 50 ostatnich zdarzeń, dzisiejsze odmowy z powodu limitów i top 20 osób
 według tokenów. Tabela security_events ma RLS bez polityk i dostęp tylko kluczem secret.
@@ -526,6 +573,25 @@ ustaw `OPENROUTER_API_KEY` i `OPENROUTER_MODEL` dla Production.
 Klucz wpisz bezpośrednio w Vercel, nigdy w repozytorium.
 Polecenie budowania: `npm run build`; katalog główny projektu: `./`.
 Po zmianie zmiennych wykonaj nowy deployment.
+
+### Podgląd linku i instalacja aplikacji
+
+Ustaw `NEXT_PUBLIC_SITE_URL` na pełny publiczny adres HTTPS przed kompilacją.
+Obecna domena projektu to `https://moj-chatbot-zad-dom-1.vercel.app`.
+Gdy zmienna jest pusta, aplikacja korzysta z `VERCEL_PROJECT_PRODUCTION_URL`
+dostarczanego przez Vercel. Lokalnie bez obu zmiennych używa `http://127.0.0.1:3000`.
+W trybie `next dev` Next.js kieruje obraz Open Graph na serwer lokalny.
+Adres do udostępniania sprawdzaj w wersji z `npm run build`.
+
+Manifest pod `/manifest.webmanifest` pozwala otworzyć aplikację z ekranu
+głównego w osobnym oknie. Adres startowy `/` zachowuje dotychczasowe
+rozróżnienie między gościem i zalogowaną osobą. Aplikacja wymaga internetu.
+Ikona karty pozostaje przezroczysta. Ikony instalacyjne 192 i 512 px oraz
+ikona Apple 180 px mają jasne tło, aby czarny znak był widoczny na tapecie.
+
+Po kompilacji uruchom `npx playwright test appearance.spec.mjs`, aby sprawdzić
+metadane, ikony, możliwość instalacji w Edge oraz zapamiętywanie motywu.
+Test instalacji korzysta z oddzielnego tymczasowego profilu i nie instaluje aplikacji.
 
 ## Misja podróży
 

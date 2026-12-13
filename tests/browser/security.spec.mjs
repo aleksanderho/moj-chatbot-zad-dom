@@ -21,8 +21,14 @@ test("czat pokazuje odmowę serwera, zachowuje pytanie i przyjmuje następne", a
 test("uprawnienia dokumentów: link tylko dla admina, odmowa strony i endpointu", async ({ page, context }) => {
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Baza wiedzy", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Panel", exact: true })).toBeVisible();
+  // Leave the previous session before replacing its cookie. SessionBoundary can
+  // otherwise trigger a competing reload during the second navigation.
+  await page.goto("about:blank");
   await signInContext(context, { ...testUser, id: randomUUID(), email: "zwykly@example.test" });
   await page.goto("/");
+  await expect(page.locator(".account-email")).toHaveText("zwykly@example.test");
+  await expect(page.getByRole("link", { name: "Panel", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Baza wiedzy", exact: true })).toHaveCount(0);
   await page.goto("/upload");
   await expect(page.getByRole("heading", { name: "Brak dostępu" })).toBeVisible();
@@ -49,7 +55,7 @@ test("limit jest wspólny, a czat, analiza, dokumenty i dashboard pokazują minu
   await page.getByLabel("Wiadomość klienta", { exact: true }).fill("Cześć");
   await page.getByRole("button", { name: "Wyślij", exact: true }).click();
   await expect(page.locator("#panel-chat").getByRole("alert")).toContainText(/Spróbuj ponownie za \d+ min/);
-  await page.getByRole("tab", { name: "Analiza JSON" }).click();
+  await page.getByRole("tab", { name: "Analiza" }).click();
   await page.locator("#panel-json textarea").fill("Dzień dobry");
   await page.locator("#panel-json button[type=submit]").click();
   await expect(page.locator("#panel-json").getByRole("alert")).toContainText(/Spróbuj ponownie za \d+ min/);

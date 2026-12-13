@@ -66,7 +66,7 @@ export default function LoginForm({ initialError, returnTo, initialMode = "login
       lock.current = true; setBusy(true); setGoogleBusy(true); setError(""); setNotice("");
     }}>
       <input type="hidden" name="next" value={safeReturnTo(returnTo)} />
-      <button type="submit" disabled={busy}>{googleBusy ? "Chwileczkę…" : "Zaloguj przez Google"}</button>
+      <button className="secondary" type="submit" disabled={busy}>{googleBusy ? "Otwieram logowanie Google…" : "Zaloguj przez Google"}</button>
     </form>
     <p className="login-divider">lub użyj e-maila</p>
     <div className="login-tabs" role="tablist" aria-label="Dostęp do konta">
@@ -93,7 +93,9 @@ export default function LoginForm({ initialError, returnTo, initialMode = "login
         <p id="password-hint" className="login-hint">Co najmniej 8 znaków.</p>
         {error && <p id="auth-error" className="error" role="alert">{error}</p>}
         {notice && <p className="login-notice" role="status">{notice}</p>}
-        <button className="login-submit" type="submit" disabled={busy}>{busy && !googleBusy ? "Chwileczkę…" : mode === "login" ? "Zaloguj się" : "Załóż konto"}</button>
+        <button className="login-submit" type="submit" disabled={busy}>
+          {busy && !googleBusy ? mode === "login" ? "Loguję…" : "Tworzę konto…" : mode === "login" ? "Zaloguj się" : "Załóż konto"}
+        </button>
       </form>
     </div>
   </>;

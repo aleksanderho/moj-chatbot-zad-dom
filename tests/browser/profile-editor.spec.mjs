@@ -11,14 +11,14 @@ test("profil: edycja, usuwanie pozycji, czyszczenie i aktualne powitanie", async
   await expect(page.getByRole("button", { name: "Nowa rozmowa", exact: true })).toBeEnabled();
   await context.request.delete("/api/profile");
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Cześć!", exact: true })).toBeVisible();
-  await expect(page.getByText("Jak mam się do Ciebie zwracać?", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cześć", exact: true })).toBeVisible();
+  await expect(page.getByText("Jakiego mebla szukasz?", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Profil", exact: true }).click();
   await page.getByRole("textbox", { name: "Imię", exact: true }).fill("Ola");
   await page.getByRole("button", { name: "Zapisz: Imię", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Zapisano zmianę.");
   await page.goto("/?new=1");
-  await expect(page.getByRole("heading", { name: "Cześć, Ola!", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cześć, Ola", exact: true })).toBeVisible();
   await page.getByLabel("Wiadomość klienta", { exact: true }).fill("Lubię pierogi.");
   await page.getByRole("button", { name: "Wyślij", exact: true }).click();
   await expect(page.locator(".message.assistant").last()).toContainText("Zapamiętałem: ulubione jedzenie — pierogi.");
@@ -43,7 +43,7 @@ test("profil: edycja, usuwanie pozycji, czyszczenie i aktualne powitanie", async
   await page.getByRole("button", { name: "Usuń: Ulubione jedzenie", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Ulubione jedzenie", exact: true })).toHaveCount(0);
   await page.goto("/?new=1");
-  await expect(page.getByRole("heading", { name: "Cześć, Alicja!", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cześć, Alicja", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Profil", exact: true }).click();
   await page.getByRole("button", { name: "Usuń: Imię", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Imię", exact: true })).toHaveValue("");
@@ -58,5 +58,5 @@ test("profil: edycja, usuwanie pozycji, czyszczenie i aktualne powitanie", async
   await expect(page.getByRole("status")).toHaveText("Profil został wyczyszczony.");
   expect((await (await context.request.get("/api/profile")).json()).profile).toMatchObject({ name: null, preferences: {} });
   await page.goto("/?new=1");
-  await expect(page.getByRole("heading", { name: "Cześć!", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cześć", exact: true })).toBeVisible();
 });

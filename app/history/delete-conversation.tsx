@@ -17,7 +17,7 @@ export default function DeleteConversation({ id, title }: { id: string; title: s
       }
       router.refresh();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Nie udało się usunąć rozmowy.");
+      setError(failure instanceof Error && failure.name === "Error" ? failure.message : "Nie udało się usunąć rozmowy. Odśwież historię i spróbuj ponownie.");
     } finally { setPending(false); }
   }
   return <div className="history-delete"><button type="button" disabled={pending} aria-label={`Usuń rozmowę: ${title}`} onClick={remove}>{pending ? "Usuwam…" : "Usuń"}</button>{error && <p className="error" role="alert">{error}</p>}</div>;

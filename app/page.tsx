@@ -1,7 +1,6 @@
-import ChatWorkspace from "./chat-workspace";
+import PrivateChat from "./private-chat";
 import { getPageSession } from "../lib/supabase/server";
 import WelcomePage from "./landing/welcome-page";
-import SessionBoundary from "./session-boundary";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { accountDisplay } from "../lib/account-display";
@@ -18,5 +17,5 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
     if (error) throw new Error("Nie udało się wczytać rozmowy.");
     if (!data) notFound();
   }
-  return <SessionBoundary userId={user.id}><ChatWorkspace account={accountDisplay(user)} /></SessionBoundary>;
+  return <PrivateChat userId={user.id} account={accountDisplay(user)} />;
 }

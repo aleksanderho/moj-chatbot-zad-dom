@@ -2,8 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 type Document = { id: number; title: string; created_at: string; chunks: number };
-const labels: Record<string, string> = { split: "Dzielę tekst…", embedding: "Tworzę embeddingi…", save: "Zapisuję…", validation: "Sprawdzanie dokumentu", session: "Sprawdzanie sesji", confirmation: "Potwierdzenie wersji" };
+const labels: Record<string, string> = { split: "Dzielę tekst…", embedding: "Przygotowuję tekst do wyszukiwania…", save: "Zapisuję…", validation: "Sprawdzam dokument…", session: "Sprawdzam dostęp…", confirmation: "Sprawdzam wersję…" };
 const date = (value: string) => new Date(value).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" });
+
+function documentError(cause: unknown, fallback: string) {
+  if (!(cause instanceof Error) || cause.name !== "Error" || !cause.message || cause.message === "Failed to fetch") return fallback;
+  if (/embedding|1536 liczb|OpenRouter/i.test(cause.message)) return "Nie udało się przygotować tekstu do wyszukiwania. Odśwież listę i spróbuj ponownie za chwilę.";
+  if (/migracj|Supabase|transakcją/i.test(cause.message)) return "Nie udało się zapisać zmiany w bazie. Odśwież listę, aby sprawdzić wynik.";
+  return cause.message;
+}
 
 export default function UploadForm() {
   const [title, setTitle] = useState("");
@@ -28,7 +35,7 @@ export default function UploadForm() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       setDocuments(data.documents);
-    } catch (cause) { setListError(cause instanceof Error && cause.message !== "Failed to fetch" ? cause.message : "Nie udało się odświeżyć listy. Sprawdź połączenie i spróbuj ponownie."); }
+    } catch (cause) { setListError(documentError(cause, "Nie udało się odświeżyć listy. Sprawdź połączenie i spróbuj ponownie.")); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
@@ -41,7 +48,7 @@ export default function UploadForm() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       setSuccess(`Usunięto dokument „${document.title}”.`);
-    } catch (cause) { setError(`Usuwanie: ${cause instanceof Error && cause.message !== "Failed to fetch" ? cause.message : "Sprawdź połączenie i odśwież listę przed ponowieniem."}`); }
+    } catch (cause) { setError(documentError(cause, "Nie udało się usunąć dokumentu. Sprawdź połączenie i odśwież listę.")); }
     finally { await refresh(); lock.current = false; setBusy(false); }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -53,7 +60,6 @@ export default function UploadForm() {
     const confirm = (rows: Document[]) => window.confirm(`Zastąpić dokument „${title.trim()}” (wersja ${rows.map(row => date(row.created_at)).join(", ")})? Stare fragmenty zostaną zastąpione nowymi po udanym imporcie.`);
     if (expected.length && !confirm(expected)) return;
     lock.current = true; setBusy(true); setStage("validation");
-    let currentStage = "validation";
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
         const response = await fetch("/api/documents", {
@@ -62,7 +68,6 @@ export default function UploadForm() {
         });
         if (!response.ok) {
           const data = await response.json();
-          currentStage = data.stage || "validation";
           if (response.status === 409 && Array.isArray(data.documents) && data.documents.length && attempt < 2) {
             if (!confirm(data.documents)) return;
             expected = data.documents; continue;
@@ -76,11 +81,11 @@ export default function UploadForm() {
         const consume = (line: string) => {
           if (!line.trim()) return;
           const data = JSON.parse(line);
-          if (data.type === "progress") { currentStage = data.stage; setStage(data.stage); }
-          if (data.type === "error") { currentStage = data.stage; throw new Error(data.error); }
+          if (data.type === "progress") setStage(data.stage);
+          if (data.type === "error") throw new Error(data.error);
           if (data.type === "complete") {
             completed = true;
-            setSuccess(`Zapisano dokument „${data.title}”: ${data.chunks} fragmentów`);
+            setSuccess(`Zapisano dokument „${data.title}”. Liczba fragmentów wynosi ${data.chunks}.`);
             setTitle(""); setText(""); setTouched({ title: false, text: false });
           }
         };
@@ -97,13 +102,13 @@ export default function UploadForm() {
         return;
       }
     } catch (cause) {
-      setError(`Etap: ${labels[currentStage] || currentStage} ${cause instanceof Error && cause.message !== "Failed to fetch" ? cause.message : "Sprawdź połączenie i odśwież listę przed ponowieniem importu."}`);
+      setError(documentError(cause, "Nie udało się wczytać dokumentu. Sprawdź połączenie i odśwież listę przed kolejną próbą."));
     } finally { setStage(""); await refresh(); lock.current = false; setBusy(false); }
   }
 
   return <>
     <form className="upload-form" onSubmit={submit} noValidate aria-busy={busy}>
-      <p className="hint">Wklej treść dokumentu. Oddziel akapity pustą linią — każdy zostanie zapisany osobno.</p>
+      <p className="hint">Wpisz tytuł i wklej treść. Oddziel akapity pustą linią, aby doradca mógł wyszukiwać je osobno.</p>
       <div><label htmlFor="document-title">Tytuł</label>
         <input ref={titleInput} id="document-title" value={title} maxLength={200} required disabled={busy} onChange={e => setTitle(e.target.value)} onBlur={() => setTouched(t => ({ ...t, title: true }))} aria-invalid={Boolean(titleError)} aria-describedby={titleError ? "title-error" : undefined} />
         {titleError && <p className="upload-field-error" id="title-error" role="alert">Wpisz tytuł dokumentu.</p>}
@@ -121,9 +126,9 @@ export default function UploadForm() {
     <section className="knowledge-list" aria-labelledby="documents-heading">
       <div className="knowledge-list-header"><h2 id="documents-heading">Dokumenty w bazie</h2><button type="button" onClick={() => void refresh()} disabled={busy || loading}>Odśwież listę</button></div>
       <p className="hint">Tytuł jest nazwą źródła. Data dodania oznacza jego wersję (czas polski).</p>
-      {loading && <p>Wczytywanie dokumentów…</p>}
+      {loading && <p role="status">Wczytuję dokumenty…</p>}
       {listError && <p role="alert" className="error">{listError}</p>}
-      {!loading && !listError && documents.length === 0 && <p>Nie dodano jeszcze dokumentów.</p>}
+      {!loading && !listError && documents.length === 0 && <div className="history-empty"><p>Nie dodano jeszcze dokumentów.</p><a href="#document-title">Dodaj pierwszy dokument</a></div>}
       <ul>{documents.map(document => <li key={document.id}>
         <div><h3>{document.title}</h3><p>Wersja: <time dateTime={document.created_at}>{date(document.created_at)}</time></p><p>Fragmenty: {document.chunks}</p></div>
         <button type="button" className="knowledge-delete" disabled={busy || loading} aria-label={`Usuń: ${document.title}`} onClick={() => void remove(document)}>Usuń</button>

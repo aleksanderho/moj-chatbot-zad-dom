@@ -5,6 +5,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { authConfig } from "./config";
 import { loginHref } from "../auth-navigation";
+import { isBanned } from "../account-status";
 
 export async function createClient() {
   const cookieStore = await cookies();
@@ -29,7 +30,7 @@ export const getPageSession = cache(async () => {
   if (!supabase) return null;
   try {
     const { data: { user }, error } = await supabase.auth.getUser();
-    return error || !user?.email || user.is_anonymous ? null : { user, supabase };
+    return error || !user?.email || user.is_anonymous || isBanned(user) ? null : { user, supabase };
   } catch { return null; }
 });
 

@@ -2,6 +2,7 @@ import "server-only";
 import type { User, SupabaseClient } from "@supabase/supabase-js";
 import { createRequestClient } from "./supabase/request.ts";
 import { withUsageContext } from "./usage-context.ts";
+import { isBanned } from "./account-status.ts";
 
 async function verifyRequest(request: Request) {
   const { supabase, finish } = createRequestClient(request);
@@ -10,7 +11,7 @@ async function verifyRequest(request: Request) {
     try {
       // getUser verifies the token with Supabase Auth, including revoked sessions.
       const { data, error } = await supabase.auth.getUser();
-      if (!error && data.user?.email && !data.user.is_anonymous) user = data.user;
+      if (!error && data.user?.email && !data.user.is_anonymous && !isBanned(data.user)) user = data.user;
     } catch { /* Fail closed: never continue to the database or model. */ }
   }
   return { user, supabase: user ? supabase : null, finish };
